@@ -12,15 +12,20 @@ import {
   Text,
   TextInput,
   View,
+  type ImageSourcePropType,
 } from 'react-native';
 import { useEventListener } from 'expo';
+import Constants from 'expo-constants';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as Speech from 'expo-speech';
 import YoutubeWebView from './YoutubeWebView';
+import TabHeader, { tabHeaderControlStyle } from './TabHeader';
 import type { YoutubeWebViewHandle } from './YoutubeWebView.types';
 import type { WebViewMessageEvent } from 'react-native-webview/lib/WebViewTypes';
-import Colors from '@/constants/Colors';
+import Colors, { tabHeaderLayout } from '@/constants/Colors';
 import { useAppTheme } from '@/contexts/theme-context';
 import { useSetBuddyVideoPage } from '@/contexts/buddy-video-context';
 import { routeId } from '@/services/aiDestinations';
@@ -43,6 +48,8 @@ import {
   type VideoSegment,
 } from '@/services/video';
 import { API_BASE_URL } from '@/services/api';
+import { videoMediaUrl, videoThumbnailUrls, youtubeId } from '@/utils/videoMedia';
+import { libraryVideoPreviews } from '@/assets/video-previews';
 
 type Screen = 'library' | 'detail' | 'notebook' | 'review';
 type PlayerTime = { seconds: number; playing: boolean; seeked?: boolean };
@@ -62,34 +69,21 @@ function tokenize(text: string): Array<{ raw: string; clean: string }> {
     .filter((token) => token.clean.length > 0);
 }
 
-function youtubeId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?(?:[^#]*&)?v=)([\w-]{6,})/i,
-    /(?:youtube\.com\/embed\/)([\w-]{6,})/i,
-    /(?:youtube-nocookie\.com\/embed\/)([\w-]{6,})/i,
-    /(?:youtu\.be\/)([\w-]{6,})/i,
-  ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1];
-  }
-  return null;
-}
-
-function absoluteVideoUrl(url: string): string {
-  if (/^https?:\/\//i.test(url)) return url;
-  const origin = API_BASE_URL.replace(/\/api\/?$/, '');
-  return `${origin}/${url.replace(/^\/+/, '')}`;
-}
+const youtubeAppId = Constants.executionEnvironment === 'storeClient' ? 'host.exp.exponent'
+  : (Platform.OS === 'ios' ? Constants.expoConfig?.ios?.bundleIdentifier : Constants.expoConfig?.android?.package)
+    ?? Constants.expoConfig?.slug ?? 'mobile';
+const youtubeBaseUrl = `https://${youtubeAppId.toLowerCase()}/`;
 
 const YOUTUBE_PLAYER_HTML = `<!doctype html>
-<html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>*{box-sizing:border-box}html,body,#player{margin:0;width:100%;height:100%;overflow:hidden;background:#000}iframe{width:100%;height:100%;border:0}</style></head>
 <body><div id="player"></div><script>
 var player=null, rangeStart=0, rangeEnd=0, isPlaying=false, ready=false;
 function send(value){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(value));}
-function onYouTubeIframeAPIReady(){player=new YT.Player('player',{videoId:'__VIDEO_ID__',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,cc_load_policy:0,iv_load_policy:3,rel:0,modestbranding:1,playsinline:1,enablejsapi:1},events:{onReady:function(){ready=true;send({type:'ready'});},onStateChange:function(e){isPlaying=e.data===1;send({type:'state',playing:isPlaying});},onError:function(){send({type:'error'});}}});}
-var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+var readyTimer=setTimeout(function(){send({type:'load-error'});},12000);
+function fail(type){clearTimeout(readyTimer);send({type:type});}
+function onYouTubeIframeAPIReady(){player=new YT.Player('player',{videoId:'__VIDEO_ID__',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,cc_load_policy:0,iv_load_policy:3,rel:0,modestbranding:1,playsinline:1,enablejsapi:1,origin:window.origin},events:{onReady:function(){clearTimeout(readyTimer);ready=true;send({type:'ready'});},onStateChange:function(e){isPlaying=e.data===1;send({type:'state',playing:isPlaying});},onError:function(){fail('error');},onAutoplayBlocked:function(){send({type:'autoplay-blocked'});}}});}
+var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';tag.onerror=function(){fail('load-error');};document.head.appendChild(tag);
 window.__playSegment=function(start,end){rangeStart=start;rangeEnd=end;if(!ready||!player)return;player.seekTo(start,true);send({type:'time',seconds:start,playing:false,seeked:true});player.playVideo();};
 window.__pauseSegment=function(){if(player&&ready)player.pauseVideo();};
 setInterval(function(){if(!player||!ready||!isPlaying)return;var seconds=player.getCurrentTime();if(seconds>=rangeEnd-0.12){player.pauseVideo();return;}if(seconds<rangeStart-0.5){player.seekTo(rangeStart,true);send({type:'time',seconds:rangeStart,playing:false,seeked:true});return;}send({type:'time',seconds:seconds,playing:true});},350);
@@ -101,7 +95,7 @@ interface PlayerProps {
   playToken: number;
   onTime: (time: PlayerTime) => void;
   onPlaying: (playing: boolean) => void;
-  onPlayerError: (message: string) => void;
+  onPlayerError: (message: string, reload?: boolean) => void;
 }
 
 function YouTubePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerError }: PlayerProps) {
@@ -112,7 +106,6 @@ function YouTubePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerE
     () => YOUTUBE_PLAYER_HTML.replace('__VIDEO_ID__', videoId ?? ''),
     [videoId],
   );
-  const poster = video.thumbnail_url ?? (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null);
 
   useEffect(() => {
     if (!readyRef.current || playToken === 0) return;
@@ -138,6 +131,10 @@ function YouTubePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerE
       }
     } else if (message.type === 'error') {
       onPlayerError('YouTube không thể phát video này. Hãy kiểm tra quyền phát hoặc thử lại sau.');
+    } else if (message.type === 'load-error') {
+      onPlayerError('Không tải được trình phát YouTube. Kiểm tra kết nối rồi thử lại.');
+    } else if (message.type === 'autoplay-blocked') {
+      onPlayerError('Trình duyệt đã chặn phát tự động. Nhấn Nghe lại để phát câu.', false);
     } else if (message.type === 'state') {
       onPlaying(Boolean(message.playing));
     } else if (message.type === 'time' && typeof message.seconds === 'number') {
@@ -155,11 +152,10 @@ function YouTubePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerE
 
   return (
     <View style={styles.playerFrame}>
-      {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <YoutubeWebView
         ref={webRef}
-        source={{ html, baseUrl: 'https://www.youtube-nocookie.com' }}
-        originWhitelist={['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://s.ytimg.com', 'about:blank']}
+        source={{ html, baseUrl: youtubeBaseUrl }}
+        originWhitelist={[youtubeBaseUrl.slice(0, -1), 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://s.ytimg.com', 'about:blank']}
         onMessage={handleMessage}
         onError={() => onPlayerError('Không tải được trình phát YouTube. Kiểm tra kết nối mạng rồi thử lại.')}
       />
@@ -168,7 +164,7 @@ function YouTubePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerE
 }
 
 function FilePlayer({ video, segment, playToken, onTime, onPlaying, onPlayerError }: PlayerProps) {
-  const player = useVideoPlayer(absoluteVideoUrl(video.video_url), (instance) => {
+  const player = useVideoPlayer(videoMediaUrl(video.video_url, API_BASE_URL), (instance) => {
     instance.timeUpdateEventInterval = 0.25;
     instance.loop = false;
     instance.audioMixingMode = 'doNotMix';
@@ -227,7 +223,32 @@ function PracticePlayer(props: PlayerProps) {
     : <FilePlayer {...props} />;
 }
 
+function ThumbnailImage({ sources }: { sources: ImageSourcePropType[] }) {
+  const [index, setIndex] = useState(0);
+  const source = sources[index];
+  if (source === undefined) return null;
+  return (
+    <Image
+      key={index}
+      source={source}
+      style={styles.thumbnailImage}
+      resizeMode="cover"
+      onError={() => setIndex((current) => current === index ? index + 1 : current)}
+    />
+  );
+}
+
 export default function VideoLearningScreen() {
+  const { theme } = useAppTheme();
+  const colors = Colors[theme];
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: colors.cardBackground }]}>
+      <VideoLearningContent />
+    </SafeAreaView>
+  );
+}
+
+function VideoLearningContent() {
   const { theme } = useAppTheme();
   const { buddyVideoId, buddyVideoView, buddyRequest } = useLocalSearchParams<{
     buddyVideoId?: string; buddyVideoView?: string; buddyRequest?: string;
@@ -235,7 +256,6 @@ export default function VideoLearningScreen() {
   const lastBuddyRequest = useRef<string | null>(null);
   const setBuddyPage = useSetBuddyVideoPage();
   const colors = Colors[theme];
-  const dark = theme === 'dark';
   const [screen, setScreen] = useState<Screen>('library');
   const [videos, setVideos] = useState<VideoLessonSummary[]>([]);
   const [words, setWords] = useState<SavedWord[]>([]);
@@ -259,7 +279,9 @@ export default function VideoLearningScreen() {
   const [playToken, setPlayToken] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [appActive, setAppActive] = useState(true);
-  const [playerError, setPlayerError] = useState<string | null>(null);
+  const [playerError, setPlayerError] = useState<{ message: string; reload: boolean } | null>(null);
+  const [playerAttempt, setPlayerAttempt] = useState(0);
+  const [thumbnailAttempt, setThumbnailAttempt] = useState(0);
   const [savingWord, setSavingWord] = useState<string | null>(null);
   const [watchedSeconds, setWatchedSeconds] = useState(0);
   const [progressError, setProgressError] = useState<string | null>(null);
@@ -475,10 +497,22 @@ export default function VideoLearningScreen() {
       || `${item.title} ${item.description ?? ''} ${item.topic} ${item.cefr_level}`.toLocaleLowerCase().includes(value)));
   }, [videos, query, ownedOnly]);
 
-  const handlePlayerError = useCallback((message: string) => {
-    setPlayerError(message);
+  const handlePlayerError = useCallback((message: string, reload = true) => {
+    setPlayerError({ message, reload });
     setPlaying(false);
   }, []);
+
+  function playSegment() {
+    if (playerError?.reload) setPlayerAttempt((attempt) => attempt + 1);
+    setPlayerError(null);
+    setPlayToken((token) => token + 1);
+  }
+
+  function refreshLibrary() {
+    setThumbnailAttempt((attempt) => attempt + 1);
+    setLoading(true);
+    void loadLibrary();
+  }
 
   async function handleImport() {
     const url = importUrl.trim();
@@ -607,10 +641,13 @@ export default function VideoLearningScreen() {
     setReviewRevealed(false);
   }
 
-  const headerStyle = { backgroundColor: palette.background, borderBottomColor: palette.border };
+  const headerStyle = { backgroundColor: colors.cardBackground, borderBottomColor: colors.tabHeaderBorder };
   const cardStyle = { backgroundColor: palette.card, borderColor: palette.border };
   const completedCount = videos.filter((item) => item.progress?.completed).length;
   const earnedXp = videos.filter((item) => item.progress?.completed).reduce((sum, item) => sum + item.xp_reward, 0);
+  const playLabel = playerError?.reload ? 'Thử phát lại'
+    : playing ? 'Phát lại câu'
+    : playToken === 0 ? 'Bắt đầu nghe' : 'Nghe lại câu';
 
   if (screen === 'detail') {
     if (detailLoading) {
@@ -623,7 +660,7 @@ export default function VideoLearningScreen() {
     if (error || !video) {
       return (
         <View style={[styles.screen, { backgroundColor: palette.background }]}>
-          <View style={styles.header}>
+          <View style={[styles.header, headerStyle]}>
             <Pressable onPress={() => setScreen('library')}><Text style={[styles.backText, { color: palette.tint }]}>‹  Thư viện video</Text></Pressable>
           </View>
           <View style={styles.centerState}>
@@ -701,11 +738,10 @@ export default function VideoLearningScreen() {
                 <View style={styles.playerHeading}>
                   <Text style={[styles.playerIndex, { color: palette.text }]}>{String(segmentIndex + 1).padStart(2, '0')} / {String(video.segments.length).padStart(2, '0')}</Text>
                   <Text style={[styles.playerTime, { color: palette.muted }]}>{formatClock(currentSegment.start_ms / 1000)} – {formatClock(currentSegment.end_ms / 1000)}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Phát lại câu" onPress={() => { setPlayerError(null); setPlayToken((token) => token + 1); }} style={styles.replayButton}><Text style={{ color: palette.tint, fontSize: 20 }}>↻</Text></Pressable>
                 </View>
                 {appActive ? (
                   <PracticePlayer
-                    key={`${video.id}-${currentSegment.id}`}
+                    key={`${video.id}-${playerAttempt}`}
                     video={video}
                     segment={currentSegment}
                     playToken={playToken}
@@ -718,19 +754,18 @@ export default function VideoLearningScreen() {
                     <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>Video đã tạm dừng khi rời ứng dụng.</Text>
                   </View>
                 )}
-                {!playing && appActive ? (
+                {appActive ? (
                   <Pressable
-                    style={styles.playOverlay}
-                    onPress={() => { setPlayerError(null); setPlayToken((token) => token + 1); }}
+                    style={[styles.secondaryButton, styles.playButton, { borderColor: palette.border }]}
+                    onPress={playSegment}
                     accessibilityRole="button"
-                    accessibilityLabel={playToken === 0 ? 'Bắt đầu nghe' : 'Nghe lại câu'}
+                    accessibilityLabel={playLabel}
                   >
-                    {video.thumbnail_url ? <Image source={{ uri: video.thumbnail_url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                    <View style={styles.playIcon}><Text style={styles.playIconText}>▶</Text></View>
-                    <Text style={styles.playLabel}>{playToken === 0 ? 'Bắt đầu nghe' : 'Nghe lại câu'}</Text>
+                    <MaterialCommunityIcons name={playToken === 0 ? 'play' : 'replay'} size={20} color={palette.tint} />
+                    <Text style={[styles.headerActionText, { color: palette.text }]}>{playLabel}</Text>
                   </Pressable>
                 ) : null}
-                {playerError ? <Text style={styles.errorText}>{playerError}</Text> : null}
+                {playerError ? <Text accessibilityRole="alert" style={styles.errorText}>{playerError.message}</Text> : null}
                 <Text style={[styles.helperText, { color: palette.muted }]}>Nghe câu, rồi gõ lại. Video tự dừng ở cuối câu.</Text>
               </View>
 
@@ -900,15 +935,18 @@ export default function VideoLearningScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <View style={[styles.header, headerStyle]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.eyebrow, { color: palette.tint }]}>HỌC TIẾNG ANH QUA VIDEO</Text>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>Nghe thật kỹ. Gõ thật đúng.</Text>
-        </View>
-        <Pressable onPress={() => { setError(null); setImportOpen((open) => !open); }} style={[styles.headerButton, { backgroundColor: palette.tint }]}>
-          <Text style={styles.headerButtonText}>＋ Thêm</Text>
+      <TabHeader title="Video">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Thêm video"
+          accessibilityState={{ expanded: importOpen }}
+          onPress={() => { setError(null); setImportOpen((open) => !open); }}
+          style={({ pressed }) => [styles.headerButton, { backgroundColor: colors.tabHeaderAction, opacity: pressed ? 0.76 : 1 }]}
+        >
+          <MaterialCommunityIcons name={importOpen ? 'minus' : 'plus'} size={19} color={colors.tabHeaderActionInk} />
+          <Text maxFontSizeMultiplier={1.35} style={[styles.headerActionText, { color: colors.tabHeaderActionInk }]}>Thêm video</Text>
         </Pressable>
-      </View>
+      </TabHeader>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {notice ? <Pressable onPress={() => setNotice(null)} style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></Pressable> : null}
         {importOpen ? (
@@ -933,44 +971,46 @@ export default function VideoLearningScreen() {
               ))}
             </View>
             <View style={styles.reviewActions}>
-              <Pressable style={[styles.button, { backgroundColor: palette.tint, opacity: importing || !importUrl.trim() ? 0.55 : 1 }]} onPress={() => void handleImport()} disabled={importing || !importUrl.trim()}>
+              <Pressable accessibilityRole="button" style={[styles.button, { backgroundColor: palette.tint, opacity: importing || !importUrl.trim() ? 0.55 : 1 }]} onPress={() => void handleImport()} disabled={importing || !importUrl.trim()}>
                 {importing ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Phân tích video</Text>}
               </Pressable>
-              <Pressable style={[styles.secondaryButton, { borderColor: palette.border }]} disabled={importing} onPress={() => setImportOpen(false)}><Text style={{ color: palette.text, fontWeight: '700' }}>Đóng</Text></Pressable>
+              <Pressable accessibilityRole="button" style={[styles.secondaryButton, { borderColor: palette.border }]} disabled={importing} onPress={() => setImportOpen(false)}><Text style={{ color: palette.text, fontWeight: '700' }}>Đóng</Text></Pressable>
             </View>
           </View>
         ) : null}
 
-        <View style={[styles.heroCard, { backgroundColor: dark ? '#123047' : '#E6F9FF', borderColor: palette.border }]}>
-          <Text style={[styles.heroTitle, { color: palette.text }]}>Thư viện luyện nghe</Text>
-          <Text style={[styles.description, { color: palette.muted }]}>Nghe từng câu, chép lại, mở từ mới và tích lũy tiến độ học.</Text>
-          <View style={styles.heroStats}>
-            <Text style={[styles.statText, { color: palette.tint }]}>▶ {videos.length} video</Text>
-            <Text style={[styles.statText, { color: palette.tint }]}>✓ {completedCount} hoàn thành</Text>
-            <Text style={[styles.statText, { color: palette.tint }]}>✦ +{earnedXp} XP</Text>
-          </View>
-        </View>
         <View style={styles.libraryActions}>
-          <Pressable onPress={() => setScreen('notebook')} style={[styles.secondaryButton, { borderColor: palette.border, backgroundColor: palette.card }]}>
-            <Text style={{ color: palette.text, fontWeight: '700' }}>📖 Sổ từ ({words.length})</Text>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Tìm video, chủ đề hoặc trình độ"
+            placeholder="Tìm video, chủ đề, trình độ…"
+            placeholderTextColor={palette.muted}
+            style={[styles.searchInput, { color: palette.text, borderColor: palette.border, backgroundColor: palette.card }]}
+          />
+          <Pressable accessibilityRole="button" accessibilityLabel="Làm mới thư viện video" onPress={refreshLibrary}
+            style={[styles.refreshButton, { borderColor: palette.border, backgroundColor: palette.card }]}>
+            <MaterialCommunityIcons name="refresh" size={21} color={palette.text} />
           </Pressable>
-          <Pressable onPress={() => { setLoading(true); void loadLibrary(); }} style={[styles.secondaryButton, { borderColor: palette.border, backgroundColor: palette.card }]}>
-            <Text style={{ color: palette.tint, fontWeight: '700' }}>↻ Làm mới</Text>
+        </View>
+        <View style={styles.librarySummary}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Sổ từ (${words.length})`}
+            onPress={() => setScreen('notebook')} style={styles.notebookAction}>
+            <MaterialCommunityIcons name="book-open-outline" size={18} color={palette.text} />
+            <Text style={[styles.headerActionText, { color: palette.text }]}>Sổ từ ({words.length})</Text>
           </Pressable>
+          {!loading && videos.length > 0 && (
+            <Text style={[styles.helperText, { color: palette.muted, textAlign: 'right', flexShrink: 1 }]}>
+              {completedCount}/{videos.length} hoàn thành{earnedXp > 0 ? ` · +${earnedXp} XP` : ''}
+            </Text>
+          )}
         </View>
         {ownedOnly ? (
           <Pressable accessibilityRole="button" onPress={() => setOwnedOnly(false)} style={[styles.secondaryButton, { borderColor: palette.border }]}>
             <Text style={{ color: palette.tint, fontWeight: '700' }}>Xem tất cả video</Text>
           </Pressable>
         ) : null}
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Tìm video, chủ đề hoặc trình độ…"
-          placeholderTextColor={palette.muted}
-          style={[styles.searchInput, { color: palette.text, borderColor: palette.border, backgroundColor: palette.card }]}
-        />
-        {error ? <View style={[styles.card, cardStyle]}><Text style={styles.errorText}>{error}</Text><Pressable onPress={() => { setLoading(true); void loadLibrary(); }}><Text style={[styles.backText, { color: palette.tint, marginTop: 10 }]}>Thử lại</Text></Pressable></View> : null}
+        {error ? <View style={[styles.card, cardStyle]}><Text style={styles.errorText}>{error}</Text><Pressable onPress={refreshLibrary}><Text style={[styles.backText, { color: palette.tint, marginTop: 10 }]}>Thử lại</Text></Pressable></View> : null}
         {loading ? <View style={styles.centerState}><ActivityIndicator color={palette.tint} /><Text style={[styles.stateText, { color: palette.muted }]}>Đang tải thư viện video…</Text></View> : null}
         {!loading && !error && filteredVideos.length === 0 ? (
           <View style={[styles.emptyCard, cardStyle]}><Text style={{ fontSize: 34 }}>🎬</Text><Text style={[styles.bodyText, { color: palette.text }]}>{videos.length ? 'Không tìm thấy video phù hợp.' : 'Thư viện video đang trống.'}</Text><Text style={[styles.helperText, { color: palette.muted }]}>Thêm một video YouTube ngắn có phụ đề tiếng Anh để bắt đầu.</Text></View>
@@ -978,12 +1018,17 @@ export default function VideoLearningScreen() {
         {filteredVideos.map((item) => {
           const progress = item.progress?.watched_seconds ?? 0;
           const percent = item.duration_seconds ? Math.min(100, Math.round(progress / item.duration_seconds * 100)) : 0;
-          const thumbnail = item.thumbnail_url ?? (youtubeId(item.video_url) ? `https://img.youtube.com/vi/${youtubeId(item.video_url)}/hqdefault.jpg` : null);
+          const thumbnails = videoThumbnailUrls(item, API_BASE_URL);
+          const previewId = item.provider === 'youtube' ? youtubeId(item.video_url) : null;
+          const cover = previewId ? libraryVideoPreviews.get(previewId) : undefined;
+          const sources: ImageSourcePropType[] = thumbnails.map((uri) => ({ uri }));
+          if (cover !== undefined) sources.unshift(cover);
           return (
             <View key={item.id} style={[styles.videoCard, cardStyle]}>
-              <Pressable onPress={() => void openVideo(item.id)} style={styles.thumbnail}>
-                {thumbnail ? <Image source={{ uri: thumbnail }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={styles.thumbnailFallback}><Text style={{ fontSize: 30 }}>🎬</Text></View>}
-                <View style={styles.thumbnailPlay}><Text style={styles.playIconText}>▶</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Mở video ${item.title}`}
+                onPress={() => void openVideo(item.id)} style={styles.thumbnail}>
+                <ThumbnailImage key={`${thumbnailAttempt}:${thumbnails.join('|')}`} sources={sources} />
+                <View style={styles.thumbnailPlay}><MaterialCommunityIcons name="play" color="#FFFFFF" size={25} /></View>
                 <Text style={styles.durationLabel}>{formatClock(item.duration_seconds)}</Text>
               </Pressable>
               <View style={styles.videoBody}>
@@ -1012,12 +1057,10 @@ export default function VideoLearningScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  header: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  headerTitle: { fontSize: 18, fontWeight: '800' },
+  header: { minHeight: tabHeaderLayout.minHeight, paddingHorizontal: tabHeaderLayout.paddingHorizontal, paddingVertical: 8, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   headerAction: { padding: 8 },
   headerActionText: { fontSize: 14, fontWeight: '800' },
-  headerButton: { borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 },
-  headerButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  headerButton: { ...tabHeaderControlStyle, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   content: { padding: 16, gap: 14, paddingBottom: 28 },
   eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   pageTitle: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
@@ -1026,18 +1069,16 @@ const styles = StyleSheet.create({
   helperText: { fontSize: 12, lineHeight: 17 },
   sectionTitle: { fontSize: 17, fontWeight: '800' },
   card: { borderWidth: 1, borderRadius: 18, padding: 15, gap: 12 },
-  heroCard: { borderWidth: 1, borderRadius: 20, padding: 17, gap: 8 },
-  heroTitle: { fontSize: 19, fontWeight: '800' },
-  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 13, marginTop: 3 },
-  statText: { fontSize: 12, fontWeight: '800' },
   libraryActions: { flexDirection: 'row', gap: 9 },
+  librarySummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginVertical: -7 },
+  notebookAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  refreshButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1 },
   secondaryButton: { minHeight: 42, borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, alignItems: 'center', justifyContent: 'center' },
-  searchInput: { minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 14 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 14 },
   videoCard: { overflow: 'hidden', borderWidth: 1, borderRadius: 18 },
-  thumbnail: { height: 190, backgroundColor: '#101820', justifyContent: 'center', alignItems: 'center' },
-  thumbnailFallback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17344A' },
-  thumbnailPlay: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.68)', alignItems: 'center', justifyContent: 'center' },
-  playIconText: { color: '#FFFFFF', fontSize: 19, fontWeight: '800', marginLeft: 3 },
+  thumbnail: { aspectRatio: 16 / 9, backgroundColor: '#17344A', justifyContent: 'center', alignItems: 'center' },
+  thumbnailImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  thumbnailPlay: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.68)', alignItems: 'center', justifyContent: 'center' },
   durationLabel: { position: 'absolute', right: 10, bottom: 10, color: '#FFFFFF', fontSize: 12, fontWeight: '800', backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 },
   videoBody: { padding: 14, gap: 9 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
@@ -1060,13 +1101,10 @@ const styles = StyleSheet.create({
   playerHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   playerIndex: { fontSize: 13, fontWeight: '800' },
   playerTime: { flex: 1, fontSize: 12, textAlign: 'right' },
-  replayButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  playerFrame: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000000', overflow: 'hidden', borderRadius: 12 },
+  playerFrame: { width: '100%', minHeight: 200, aspectRatio: 16 / 9, backgroundColor: '#000000', overflow: 'hidden', borderRadius: 12 },
   playerPaused: { alignItems: 'center', justifyContent: 'center', padding: 18 },
   webView: { flex: 1, backgroundColor: '#000000' },
-  playOverlay: { position: 'absolute', left: 12, right: 12, top: 56, aspectRatio: 16 / 9, backgroundColor: '#000000', borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  playIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center' },
-  playLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 8, backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  playButton: { minHeight: 44, flexDirection: 'row', gap: 6 },
   playerError: { padding: 12, color: '#DC2626', fontSize: 13 },
   errorText: { color: '#DC2626', fontSize: 13, lineHeight: 19 },
   scriptWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },

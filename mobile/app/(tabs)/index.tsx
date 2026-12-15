@@ -6,7 +6,6 @@ import {
   Image,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,8 +16,10 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import Colors from '@/constants/Colors';
+import Colors, { tabHeaderLayout } from '@/constants/Colors';
 import CheckpointMarker, { getCheckpointPalette } from '@/components/map/CheckpointMarker';
 import StageScenery from '@/components/map/StageScenery';
 import { getStageWorldTheme, mixHex, TRACK_CURB_COOL, TRACK_CURB_HOT, TRACK_LINE } from '@/components/map/stageThemes';
@@ -26,6 +27,7 @@ import { useAppDialog } from '@/contexts/app-dialog-context';
 import { useAuth } from '@/contexts/auth-context';
 import { useAppTheme } from '@/contexts/theme-context';
 import LearningWebScreen from '@/components/LearningWebScreen';
+import TabHeader from '@/components/TabHeader';
 import { fetchUserProgress, type Lesson, type UserProgress } from '@/services/learning';
 import { routeId } from '@/services/aiDestinations';
 
@@ -102,6 +104,7 @@ export default function LearningPathScreen() {
 
 function NativeLearningPathScreen() {
   const { user, getCurrentUser } = useAuth();
+  const coins = user && 'coins' in user && typeof user.coins === 'number' ? user.coins : 0;
   const { showAppDialog } = useAppDialog();
   const { theme } = useAppTheme();
   const colors = Colors[theme];
@@ -170,10 +173,6 @@ function NativeLearningPathScreen() {
       setRefreshing(false);
     }
   }, [getCurrentUser]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   useFocusEffect(
     useCallback(() => {
@@ -541,40 +540,35 @@ function NativeLearningPathScreen() {
 
   return (
     <SafeAreaView
-      style={[styles.journeySafeArea, { backgroundColor: colors.background }]}
+      edges={['top', 'left', 'right']}
+      style={[styles.journeySafeArea, { backgroundColor: colors.cardBackground }]}
       onStartShouldSetResponderCapture={(event) => {
         if (touchIsInsideSheet(event)) return false;
         dismissSheet();
         return false;
       }}
     >
-      <View style={[styles.fixedTop, { backgroundColor: colors.background }]}>
-        <View style={styles.journeyHeader}>
-          <View style={styles.brandGroup}>
-            <Image
-              source={require('../../assets/images/logo.png')}
-              style={styles.brandLogoImage}
-              resizeMode="contain"
-            />
-            <Text style={styles.brandTitle}>
-              <Text style={{ color: '#00C7FF' }}>Eng</Text>
-              <Text style={{ color: '#7CCB86' }}>o</Text>
-              <Text style={{ color: '#F59E0B' }}>race</Text>
+      <TabHeader title={
+        <Text>
+          <Text style={{ color: theme === 'dark' ? Colors.primary : Colors.primaryDark }}>Eng</Text>
+          <Text style={{ color: theme === 'dark' ? '#7CCB86' : '#5CAF6B' }}>o</Text>
+          <Text style={{ color: theme === 'dark' ? '#F59E0B' : '#D9820B' }}>race</Text>
+        </Text>
+      }>
+        <View style={[styles.headerActions, { backgroundColor: colors.tabHeaderControl }]}>
+          <View accessible accessibilityLabel={`Chuỗi ${user?.streak ?? 0} ngày`} style={styles.headerStat}>
+            <MaterialCommunityIcons name="fire" color="#D36A30" size={20} />
+            <Text style={[styles.headerStatValue, { color: colors.text }]}>{user?.streak ?? 0}</Text>
+          </View>
+          <View accessible accessibilityLabel={`${coins} Race Coin`} style={[styles.headerStat, { borderLeftWidth: 1, borderLeftColor: colors.tabHeaderBorder }]}>
+            <MaterialCommunityIcons name="circle-multiple" color={theme === 'dark' ? '#FFD563' : '#936016'} size={20} />
+            <Text style={[styles.headerStatValue, { color: colors.text }]}>
+              {coins.toLocaleString('vi-VN')}
             </Text>
           </View>
-          <View style={styles.headerActions}>
-            <View style={[styles.statChip, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
-              <Text style={styles.statChipIcon}>🔥</Text>
-              <Text style={[styles.statChipText, { color: colors.text }]}>{user?.streak ?? 0}</Text>
-            </View>
-            <View style={[styles.statChip, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
-              <Text style={styles.statChipIcon}>💎</Text>
-              <Text style={[styles.statChipText, { color: colors.text }]}>
-                {(user?.xp ?? progressData?.total_xp ?? 0).toLocaleString()}
-              </Text>
-            </View>
-          </View>
         </View>
+      </TabHeader>
+      <View style={[styles.fixedTop, { backgroundColor: colors.background }]}>
 
         {errorMsg && (
           <View style={styles.journeyError}>
@@ -1040,44 +1034,20 @@ const styles = StyleSheet.create({
     paddingTop: 2,
     paddingBottom: 28,
   },
-  journeyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  brandGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  brandLogoImage: {
-    width: 34,
-    height: 34,
-  },
-  brandTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.4,
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    padding: 4,
+    borderRadius: tabHeaderLayout.radius,
   },
-  statChip: {
+  headerStat: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 28,
+    paddingHorizontal: 8,
     gap: 5,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
   },
-  statChipIcon: {
-    fontSize: 13,
-  },
-  statChipText: {
+  headerStatValue: {
     fontSize: 13,
     fontWeight: '900',
   },

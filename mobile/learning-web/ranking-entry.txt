@@ -12,21 +12,31 @@ import './motion.css'
 import { RankingsView } from './components/rankings/RankingsView'
 import { LanguageProvider } from './context/LanguageContext'
 import { WalletProvider } from './context/WalletContext'
+import { useI18n } from './i18n'
 import { SESSION_EXPIRED_EVENT } from './services/apiClient'
 import { emit, prepareDocument } from 'mobile-study-runtime'
 
 prepareDocument(SESSION_EXPIRED_EVENT)
+
+function RankingPage() {
+  const { t, lang } = useI18n()
+  return (
+    <div className="app-shell embedded-learning">
+      <div className="app-main">
+        <main className="learning-page mobile-tab-page">
+          <header className="mobile-tab-header">
+            <h1 className="mobile-tab-title">{lang === 'vi' ? 'Xếp hạng' : t.navRankingsShort}</h1>
+          </header>
+          <RankingsView embedded onStartStudying={() => emit({ type: 'study' })} />
+        </main>
+      </div>
+    </div>
+  )
+}
+
 createRoot(document.getElementById('root')).render(
   <LanguageProvider>
-    <WalletProvider>
-      <div className="app-shell embedded-learning">
-        <div className="app-main">
-          <main className="learning-page">
-            <RankingsView onStartStudying={() => emit({ type: 'study' })} />
-          </main>
-        </div>
-      </div>
-    </WalletProvider>
+    <WalletProvider><RankingPage /></WalletProvider>
   </LanguageProvider>,
 )
 emit({ type: 'ready' })

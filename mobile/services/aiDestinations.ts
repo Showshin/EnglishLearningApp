@@ -42,7 +42,8 @@ export function aiDestination(action: AiChatAction): AiDestination | null {
       return { href: '/review', label: label || 'Bắt đầu ôn tập', push: true };
     case 'show_shop_item':
     case 'buy_shop_item':
-      return { href: '/(tabs)/gara', label: 'Xem vật phẩm trong Gara' };
+      // A shop action without an item cannot point at anything specific.
+      return action.itemCode ? { href: '/(tabs)/gara', label: 'Xem vật phẩm trong Gara' } : null;
     case 'open_tab':
     case 'spotlight':
       switch (action.tab) {
@@ -51,11 +52,11 @@ export function aiDestination(action: AiChatAction): AiDestination | null {
           href: { pathname: '/(tabs)/talk', params: { buddyVideoView: action.highlight === 'control:owned-videos' ? 'owned' : 'library', buddyVideoId: '' } },
           label: label || 'Mở thư viện video',
         };
-        case 'translate': return { href: '/(tabs)/translate', label: label || 'Mở Dịch tài liệu' };
-        case 'compete': return { href: '/(tabs)/arena', label: label || 'Mở Thi đua' };
+        case 'translate': return { href: '/translate', label: label || 'Mở Dịch tài liệu' };
+        case 'compete': return { href: '/arena', label: label || 'Mở Thi đua' };
         case 'rankings': return { href: '/(tabs)/ranking', label: label || 'Mở bảng xếp hạng' };
         case 'shop': return { href: '/(tabs)/gara', label: label || 'Mở Gara' };
-        case 'profile': return { href: '/(tabs)/settings', label: label || 'Mở hồ sơ' };
+        case 'profile': return { href: '/settings', label: label || 'Mở hồ sơ' };
         default: return null;
       }
     default:

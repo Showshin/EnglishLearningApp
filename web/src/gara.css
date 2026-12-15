@@ -151,6 +151,19 @@
 :root[data-theme="dark"] .gara-v2-head h1 { color: #eaf2ff; }
 .gara-v2-head p { margin: 4px 0 0; color: var(--gc-muted); font-size: 14.5px; font-weight: 500; }
 .gara-v2-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.gara-catalog-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--gc-line-soft);
+  border-radius: 12px;
+  background: var(--gc-paper);
+  color: var(--gc-muted);
+}
+.gara-catalog-retry p { margin: 0; }
 
 /* Stall banner: awning stripes, mascot, speech bubble and FAQ shortcuts. */
 .gara-stall {

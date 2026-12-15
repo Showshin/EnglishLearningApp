@@ -1,5 +1,5 @@
 type StudyMode = 'roadmap' | 'lesson' | 'review' | 'arena' | 'translate' | 'ranking' | 'gara' | 'profile';
-type StudyEvent = { type: 'ready' | 'close' | 'completed' | 'expired' | 'review' | 'settings' | 'arena-left' | 'study' | 'logout' | 'gara' | 'profile-updated' }
+type StudyEvent = { type: 'ready' | 'close' | 'completed' | 'expired' | 'review' | 'settings' | 'arena-left' | 'study' | 'logout' | 'gara' | 'profile-updated' | 'arena' | 'translate' }
   | { type: 'theme'; theme: StudyRuntime['theme'] }
   | { type: 'arena-active'; active: boolean }
   | { type: 'arena-image'; key: string }

@@ -163,11 +163,11 @@ function targetHref(target: BuddyTarget): Href | null {
           buddyVideoId: '',
         },
       };
-    case 'translate': return '/(tabs)/translate';
-    case 'compete': return '/(tabs)/arena';
+    case 'translate': return '/translate';
+    case 'compete': return '/arena';
     case 'rankings': return '/(tabs)/ranking';
     case 'shop': return '/(tabs)/gara';
-    case 'profile': return '/(tabs)/settings';
+    case 'profile': return '/settings';
     default: return null;
   }
 }
@@ -503,7 +503,7 @@ export default function BacTurboAssistant() {
     const navigate = () => {
       if (!keepPanelOpen) setView(null);
       if (target.lessonId && target.mode !== 'reveal') router.push(href);
-      else if (target.tab === 'compete') router.navigate(href);
+      else if (target.tab === 'compete' || target.tab === 'translate') router.navigate(href, { withAnchor: true });
       else router.navigate(href);
     };
     if (target.tab === 'compete' && (route.includes('arena') || route.includes('battle'))) {

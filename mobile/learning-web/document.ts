@@ -1,9 +1,11 @@
-import { arenaPlates, studyCss, studyHeaderBackground, studyScenery, studyScript } from './study-document';
+import { arenaPlates, studyCss, studyScenery, studyScript } from './study-document';
 import { translateCss, translateScript } from './translate-document';
 import { rankingCss, rankingScript } from './ranking-document';
 import { garaCss, garaScript } from './gara-document';
 import { profileCss, profileScript } from './profile-document';
+import { garaPlateStyles } from './gara-art';
 import type { StudyRuntime } from './runtime';
+import Colors, { tabHeaderLayout } from '../constants/Colors';
 
 const layout = `
   *, *::before, *::after { box-sizing: border-box; }
@@ -15,23 +17,86 @@ const layout = `
   .app-shell.embedded-learning { display: block; padding-bottom: 0; }
   .embedded-learning .app-main { width: 100%; height: 100%; }
   .embedded-learning .learning-page-map { margin-inline: auto; }
-  .embedded-learning .mobile-study-dashboard { display: none; }
-  .embedded-learning .embedded-desktop-review { display: none; }
   .embedded-learning .roadmap-stop-card [disabled] { cursor: default; }
-  .embedded-profile { position: relative; }
-  .embedded-profile .profile-page-intro { padding-inline-end: 54px; }
-  .embedded-profile-settings { position: absolute; top: 18px; right: var(--learning-inline-padding, 18px); z-index: 8; }
-  .embedded-profile-settings summary {
-    display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer;
-    color: var(--ink); list-style: none;
+  html:has(.app-shell .mobile-tab-page) { scrollbar-gutter: auto; }
+  body:has(.mobile-tab-header) {
+    --font-sans: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
   }
+  .embedded-learning :is(.mobile-tab-page, .learning-page-map) {
+    --learning-inline-padding: ${tabHeaderLayout.paddingHorizontal}px;
+    padding: 0 var(--learning-inline-padding) 28px;
+    max-width: none;
+  }
+  .embedded-learning .mobile-tab-header {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: ${tabHeaderLayout.minHeight}px;
+    margin-inline: calc(-1 * var(--learning-inline-padding));
+    padding: 8px var(--learning-inline-padding);
+    border-bottom: 1px solid var(--mobile-header-border);
+    background: var(--mobile-header-surface);
+    color: var(--mobile-header-ink);
+  }
+  :root {
+    --mobile-header-surface: ${Colors.light.cardBackground};
+    --mobile-header-ink: ${Colors.light.text};
+    --mobile-header-border: ${Colors.light.tabHeaderBorder};
+    --mobile-header-control: ${Colors.light.tabHeaderControl};
+    --mobile-coin-ink: #936016;
+  }
+  :root[data-theme='dark'] {
+    --mobile-header-surface: ${Colors.dark.cardBackground};
+    --mobile-header-ink: ${Colors.dark.text};
+    --mobile-header-border: ${Colors.dark.tabHeaderBorder};
+    --mobile-header-control: ${Colors.dark.tabHeaderControl};
+    --mobile-coin-ink: #FFD563;
+  }
+  .embedded-learning .mobile-tab-title {
+    min-width: 0; margin: 0;
+    color: inherit; font: 800 ${tabHeaderLayout.titleSize}px/1.2 var(--font-sans); letter-spacing: -.7px;
+  }
+  .mobile-tab-actions, .mobile-header-stat {
+    display: flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .mobile-tab-actions { flex: none; padding: 4px; border-radius: ${tabHeaderLayout.radius}px; background: var(--mobile-header-control); }
+  .mobile-header-stat { min-height: 28px; gap: 5px; padding-inline: 8px; font-size: 13px; font-weight: 750; }
+  .mobile-tab-actions > :last-child:not(:first-child) { border-inline-start: 1px solid var(--mobile-header-border); }
+  .mobile-header-stat > svg { flex: none; color: #D36A30; }
+  .mobile-coins > svg { color: var(--mobile-coin-ink); }
+  .mobile-tab-page > .tab-view-container { animation: none; }
+  .mobile-tab-page > .gara-v2 { gap: 16px; }
+  .mobile-tab-page > .rank-view { padding-top: 12px; }
+  .embedded-profile > .profile-view { padding-top: 16px; }
+  .embedded-profile .profile-hero .profile-numbers {
+    gap: 0; margin-inline: clamp(12px, 4cqi, 24px); padding: 12px 0 15px;
+    border-top: 1px solid var(--mobile-header-border);
+  }
+  .embedded-profile .profile-hero .profile-numbers > li {
+    display: grid; justify-items: center; align-content: start; gap: 5px; padding: 0 4px;
+    text-align: center; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .embedded-profile .profile-hero .profile-numbers > li + li { border-inline-start: 1px solid var(--mobile-header-border); }
+  .embedded-profile .profile-numbers svg { width: 20px; height: 20px; }
+  .embedded-profile .profile-stat-copy strong { font-size: 22px; }
+  .embedded-profile .profile-stat-copy small { font-size: 11px; }
+  .embedded-profile-settings { position: relative; flex: none; }
+  .embedded-profile-settings summary {
+    display: grid; place-items: center; min-width: ${tabHeaderLayout.actionSize}px; min-height: ${tabHeaderLayout.actionSize}px;
+    border-radius: ${tabHeaderLayout.radius}px; background: var(--mobile-header-control); color: inherit;
+    cursor: pointer; list-style: none;
+  }
+  .embedded-profile-settings summary:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
   .embedded-profile-settings summary::-webkit-details-marker { display: none; }
   .embedded-profile-settings > div {
-    position: absolute; right: 0; width: 205px; padding: 8px 12px;
+    position: absolute; top: calc(100% + 5px); right: 0; width: 205px; padding: 8px 12px;
     background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
-  }
-  @media (min-width: 961px) {
-    .embedded-learning .embedded-desktop-review { display: grid; position: absolute; top: 24px; right: 28px; z-index: 5; }
   }
   @media (max-width: 1080px) {
     .translate-page .translate-pair { align-self: center; margin-inline: auto; }
@@ -46,306 +111,43 @@ const layout = `
       margin: 0 auto;
     }
   }
-  @media (max-width: 720px) {
-    .embedded-learning .study-map-greeting { display: none; }
-    .embedded-learning .mobile-study-dashboard {
-      display: block;
-      position: sticky;
-      top: 0;
-      z-index: 15;
-      margin: -22px calc(-1 * var(--learning-inline-padding, 14px)) 12px;
-      padding: 8px 12px 12px;
-      border-radius: 0 0 18px 18px;
-      background: #0F1928;
-      color: #F7FBFF;
-      font-family: var(--font-sans);
-    }
-    .embedded-learning .mobile-brand-row {
-      position: relative;
-      z-index: 20;
-      display: flex;
-      min-height: 40px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: nowrap;
-      gap: 6px;
-      margin: 0 0 8px;
-    }
-    .embedded-learning .mobile-brand-row::before {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      inset: -8px -12px -8px;
-      pointer-events: none;
-      background-color: #0F1928;
-      background-image:
-        linear-gradient(
-          90deg,
-          rgb(15 25 40 / 76%) 0%,
-          rgb(15 44 75 / 48%) 22%,
-          rgb(13 104 151 / 18%) 42%,
-          rgb(11 126 181 / 4%) 50%,
-          rgb(13 104 151 / 18%) 58%,
-          rgb(15 44 75 / 48%) 78%,
-          rgb(15 25 40 / 76%) 100%
-        ),
-        linear-gradient(
-          180deg,
-          rgb(15 25 40 / 8%) 0%,
-          rgb(15 25 40 / 12%) 45%,
-          rgb(15 25 40 / 84%) 100%
-        ),
-        url("${studyHeaderBackground}");
-      background-position: center, center, center 58%;
-      background-repeat: no-repeat;
-      background-size: 100% 100%, 100% 100%, cover;
-    }
-    .embedded-learning .mobile-brand-row .brand-block { min-width: 0; gap: 7px; --brand-logo: 42px; }
-    .embedded-learning .mobile-brand-row .brand-logo-img { width: 42px; height: 42px; }
-    .embedded-learning .mobile-brand-row .brand-name { color: #FFFFFF; font-size: 19px; }
-    .mobile-brand-actions { display: flex; flex: none; align-items: center; gap: 5px; margin-left: auto; }
-    .mobile-study-pill {
-      display: inline-flex;
-      min-height: 34px;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 7px;
-      border: 1px solid rgb(255 255 255 / 24%);
-      border-radius: 999px;
-      background: rgb(255 255 255 / 8%);
-      color: #FFFFFF;
-      font-size: 11px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .mobile-study-pill small { color: #DBEAF8; font-size: 10px; font-weight: 600; }
-    .mobile-streak-pill .streak-summary { margin: 0; padding: 0; border: 0; color: #FFFFFF; }
-    .mobile-streak-pill .streak-summary-line { gap: 1px; }
-    .mobile-streak-pill .streak-summary-line strong { font-size: 13px; }
-    .mobile-coins-pill svg { color: #C8A2FF; }
-    .embedded-learning .mobile-brand-actions .mobile-settings-btn {
-      width: 44px;
-      height: 44px;
-      border: 1px solid rgb(255 255 255 / 24%);
-      border-radius: 50%;
-      background: rgb(255 255 255 / 8%);
-      color: #FFFFFF;
-    }
-    .mobile-learner-summary {
-      display: grid;
-      grid-template-columns: 42px minmax(0, 1fr) 92px;
-      align-items: center;
-      gap: 8px;
-      padding: 8px;
-      border: 1px solid rgb(255 255 255 / 25%);
-      border-radius: 18px;
-      background: rgb(4 24 45 / 68%);
-    }
-    .mobile-learner-details { display: grid; min-width: 0; gap: 5px; }
-    .mobile-learner-heading,
-    .mobile-xp-label,
-    .mobile-course-progress-label {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .mobile-learner-heading strong {
-      overflow: hidden;
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .mobile-learner-heading > span {
-      flex: none;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: #FFD23F;
-      color: #14203A;
-      font-size: 10px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    .mobile-xp-label { color: #DFEAF4; font-size: 10px; font-weight: 600; }
-    .mobile-xp-label small { color: #FFD23F; font-size: 10px; font-weight: 800; }
-    .mobile-xp-meter,
-    .mobile-course-progress {
-      overflow: hidden;
-      height: 7px;
-      border-radius: 999px;
-      background: rgb(255 255 255 / 19%);
-    }
-    .mobile-xp-meter > span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: #FFD23F;
-    }
-    .mobile-learning-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-    .mobile-learning-counts > div { display: grid; justify-items: center; gap: 2px; text-align: center; }
-    .mobile-learning-counts strong { color: #FFFFFF; font-size: 13px; font-weight: 800; line-height: 1; }
-    .mobile-learning-counts small { color: #C9D8E8; font-size: 9px; font-weight: 600; }
-    .mobile-stage-summary { display: grid; gap: 6px; padding: 9px 2px 0; }
-    .mobile-stage-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 7px; }
-    .mobile-stage-heading > span {
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: #FFD23F;
-      color: #14203A;
-      font-size: 11px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    .mobile-stage-heading > strong {
-      overflow: hidden;
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .mobile-stage-review {
-      display: grid;
-      width: 44px;
-      height: 44px;
-      place-items: center;
-      border: 1px solid rgb(255 255 255 / 24%);
-      border-radius: 12px;
-      background: rgb(255 255 255 / 8%);
-      color: #FFFFFF;
-    }
-    .mobile-course-progress-label { color: #DCEAF6; font-size: 10px; }
-    .mobile-course-progress-label strong { color: #FFFFFF; font-size: 11px; }
-    .mobile-course-progress > span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: #76D85D;
-      transition: width 180ms ease;
-    }
-    .mobile-stage-review:focus-visible,
-    .mobile-brand-actions .mobile-settings-btn:focus-visible {
-      outline: 2px solid #FFD23F;
-      outline-offset: 2px;
-    }
-    @media (max-width: 380px) {
-      .embedded-learning .mobile-brand-row .brand-block { gap: 6px; --brand-logo: 40px; }
-      .embedded-learning .mobile-brand-row .brand-logo-img { width: 40px; height: 40px; }
-      .embedded-learning .mobile-brand-row .brand-name { font-size: 18px; }
-      .mobile-learner-summary { grid-template-columns: 42px minmax(0, 1fr); }
-      .mobile-learning-counts {
-        grid-column: 1 / -1;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-top: 6px;
-        border-top: 1px solid rgb(255 255 255 / 20%);
-      }
-    }
-    @media (max-width: 350px) {
-      .embedded-learning .mobile-brand-row .brand-name { display: none; }
-      .mobile-brand-actions { gap: 4px; }
-      .mobile-study-pill { gap: 3px; padding-inline: 5px; }
-    }
-    .mobile-settings-menu {
-      position: absolute;
-      z-index: 30;
-      top: calc(100% + 6px);
-      right: 0;
-      width: min(260px, calc(100vw - 24px));
-      padding: 8px 12px 10px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--paper);
-      color: var(--ink);
-      box-shadow: var(--shadow-float);
-      font-family: var(--font-sans);
-    }
-    .mobile-settings-menu:focus { outline: none; }
-    .mobile-settings-menu button:focus-visible {
-      outline: 2px solid var(--brand-600);
-      outline-offset: 2px;
-    }
-    .mobile-settings-menu-heading {
-      display: flex;
-      min-height: 40px;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--line);
-    }
-    .mobile-settings-menu-heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
-    .mobile-settings-menu-heading button {
-      display: grid;
-      width: 40px;
-      height: 40px;
-      place-items: center;
-      border: 0;
-      border-radius: 10px;
-      background: transparent;
-      color: var(--muted);
-    }
-    .mobile-settings-menu-row {
-      display: flex;
-      min-height: 48px;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      border-bottom: 1px solid var(--line);
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .mobile-settings-languages { display: flex; gap: 4px; }
-    .mobile-settings-languages button {
-      min-height: 40px;
-      padding: 0 8px;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      background: var(--paper-muted);
-      color: var(--muted);
-      font: inherit;
-      font-size: 11px;
-      white-space: nowrap;
-    }
-    .mobile-settings-languages button[aria-pressed="true"] {
-      border-color: var(--brand-600);
-      background: var(--brand-100);
-      color: var(--ink);
-      font-weight: 700;
-    }
-    .mobile-settings-theme {
-      display: flex;
-      width: 48px;
-      height: 40px;
-      align-items: center;
-      padding: 0 5px;
-      border: 0;
-      border-radius: 99px;
-      background: var(--line-strong);
-    }
-    .mobile-settings-theme span {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--paper);
-      transition: transform 160ms ease;
-    }
-    .mobile-settings-theme[aria-checked="true"] { background: var(--brand-700); }
-    .mobile-settings-theme[aria-checked="true"] span { transform: translateX(20px); }
-    .mobile-settings-account {
-      width: 100%;
-      min-height: 44px;
-      margin-top: 6px;
-      border: 0;
-      border-radius: 9px;
-      background: transparent;
-      color: var(--brand-700);
-      font: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      text-align: left;
-    }
+`;
+
+const roadmapLayout = `
+  .embedded-learning .learning-page-map {
+    padding: 0 var(--learning-inline-padding);
   }
+  .embedded-learning .learning-page-map .study-map-greeting { display: none; }
+  .embedded-learning .tab-view-container { animation: none; }
+  .mobile-tab-actions .streak-summary.is-compact { min-height: 28px; padding: 0 8px; color: inherit; background: transparent; }
+  .mobile-tab-actions .streak-summary.is-compact .streak-summary-line { gap: 4px; }
+  .mobile-tab-actions .streak-summary-line strong { font-size: 13px; }
+  .mobile-stage-summary { display: grid; flex: none; gap: 7px; padding: 9px 0 12px; }
+  .mobile-stage-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mobile-stage-heading > div { display: grid; min-width: 0; gap: 4px; }
+  .mobile-stage-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .mobile-stage-heading > div > strong { color: var(--ink); font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+  .mobile-stage-review {
+    display: inline-flex;
+    min-height: 44px;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 0 2px 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--brand-700);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .mobile-stage-review:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
+  .mobile-course-progress { height: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
+  .mobile-course-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-600); }
 `;
 const defaultDocument = { script: escapeScript(studyScript), css: studyCss };
 const featureDocuments = {
@@ -364,12 +166,15 @@ function escapeScript(script: string) {
 export function buildStudyDocument(config: StudyRuntime, embedScenery: boolean) {
   const settings = JSON.stringify(config).replace(/</g, '\\u003c');
   const images = config.mode === 'roadmap' ? scenery
-    : config.mode === 'arena' || config.mode === 'gara' || config.mode === 'profile' ? plates : '';
+    : config.mode === 'arena' || config.mode === 'profile' ? plates : '';
   const assets = images && embedScenery ? `window.studyScenery=${images};` : '';
   const { css, script } = featureDocuments[config.mode as keyof typeof featureDocuments] ?? defaultDocument;
+  const extraLayout = config.mode === 'roadmap' ? roadmapLayout : '';
+  const garaArt = config.mode === 'gara' && embedScenery
+    ? `:root{${garaPlateStyles().map(([key, value]) => `${key}:${value};`).join('')}}` : '';
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <style>${css}\n${layout}</style>
+    <style>${css}\n${layout}${extraLayout}${garaArt}</style>
     <script>window.studyRuntime=${settings};${assets}</script>
     <script type="module">${script}</script></head><body><div id="root"></div></body></html>`;
 }

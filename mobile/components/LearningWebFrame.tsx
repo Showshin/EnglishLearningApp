@@ -1,16 +1,26 @@
-import { useEffect, useRef, type ComponentType, type RefAttributes } from 'react';
+import { useEffect, useMemo, useRef, type ComponentType, type RefAttributes } from 'react';
 import WebView from 'react-native-webview';
 import type { AndroidWebViewProps, IOSWebViewProps } from 'react-native-webview/lib/WebViewTypes';
 import { arenaPlates, studyScenery } from '@/learning-web/study-document';
+import { garaPlateStyles } from '@/learning-web/gara-art';
 import { serveArenaImage } from '@/learning-web/serve-arena-image';
 import type { LearningWebFrameProps } from './LearningWebFrame.types';
 
 type FrameHandle = { injectJavaScript: (script: string) => void };
 const NativeWebView = WebView as unknown as ComponentType<(IOSWebViewProps | AndroidWebViewProps) & RefAttributes<FrameHandle>>;
 
-export default function LearningWebFrame({ html, baseUrl, assetSet, arenaLeaveRequest, onMessage, onError }: LearningWebFrameProps) {
+export default function LearningWebFrame({ html, baseUrl, assetSet, refreshRequest, arenaLeaveRequest, onMessage, onError }: LearningWebFrameProps) {
   const frame = useRef<FrameHandle>(null);
   const previousRequest = useRef(arenaLeaveRequest);
+  const previousRefresh = useRef(refreshRequest);
+  const source = useMemo(() => ({ html, baseUrl }), [html, baseUrl]);
+
+  useEffect(() => {
+    if (previousRefresh.current === refreshRequest) return;
+    previousRefresh.current = refreshRequest;
+    const event = assetSet === 'gara' ? 'study-refresh' : 'focus';
+    frame.current?.injectJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(event)}));true;`);
+  }, [assetSet, refreshRequest]);
 
   useEffect(() => {
     if (previousRequest.current === arenaLeaveRequest) return;
@@ -20,6 +30,17 @@ export default function LearningWebFrame({ html, baseUrl, assetSet, arenaLeaveRe
 
   function loadAssets() {
     if (!assetSet || !frame.current) return;
+    if (assetSet === 'gara') {
+      for (const [property, value] of garaPlateStyles()) {
+        frame.current.injectJavaScript('window.garaPlateParts=[];true;');
+        for (let offset = 0; offset < value.length; offset += 128_000) {
+          const chunk = JSON.stringify(value.slice(offset, offset + 128_000));
+          frame.current.injectJavaScript(`window.garaPlateParts.push(${chunk});true;`);
+        }
+        frame.current.injectJavaScript(`document.documentElement.style.setProperty(${JSON.stringify(property)},window.garaPlateParts.join(''));delete window.garaPlateParts;true;`);
+      }
+      return;
+    }
     // Keep the inline Android WebView document below the data-URL size limit.
     frame.current.injectJavaScript('window.studyScenery={};true;');
     for (const [name, asset] of Object.entries(assetSet === 'roadmap' ? studyScenery : arenaPlates)) {
@@ -52,7 +73,7 @@ export default function LearningWebFrame({ html, baseUrl, assetSet, arenaLeaveRe
   return (
     <NativeWebView
       ref={frame}
-      source={{ html, baseUrl }}
+      source={source}
       originWhitelist={['*']}
       onShouldStartLoadWithRequest={(request) => (
         request.isTopFrame === false || request.url === 'about:blank' || request.url === baseUrl

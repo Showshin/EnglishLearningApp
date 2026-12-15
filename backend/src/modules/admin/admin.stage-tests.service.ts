@@ -340,9 +340,27 @@ export interface ItemAnalysisRow {
   declared_difficulty: number;
   attempts: number;
   correct_count: number;
+  wrong_count: number;
   correct_rate_pct: number;
+  wrong_rate_pct: number;
+  last_wrong_at: string | null;
   discrimination_index: number | null;
   flags: ItemAnalysisFlag[];
+}
+
+export interface DailyWrongQuestionStat {
+  question_id: number;
+  question_text: string;
+  wrong_count: number;
+}
+
+export interface DailyStageTestWrongStat {
+  date: string;
+  attempts: number;
+  total_answers: number;
+  wrong_answers: number;
+  wrong_rate_pct: number;
+  wrong_questions: DailyWrongQuestionStat[];
 }
 
 export interface StageTestAnalytics {
@@ -354,8 +372,19 @@ export interface StageTestAnalytics {
   pass_count: number;
   pass_rate_pct: number;
   avg_score: number | null;
+  total_wrong_answers: number;
   flagged_count: number;
+  daily_wrong_stats: DailyStageTestWrongStat[];
   items: ItemAnalysisRow[];
+}
+
+function toLocalDateKey(value: Date | string | null | undefined): string {
+  const dt = value ? new Date(value) : new Date();
+  if (Number.isNaN(dt.getTime())) return 'unknown';
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export async function getStageTestAnalytics(testId: number): Promise<StageTestAnalytics> {
@@ -387,6 +416,8 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
     declared_difficulty: number;
     attempts: number;
     correct: number;
+    wrong: number;
+    lastWrongAt: string | null;
     upperAttempts: number;
     upperCorrect: number;
     lowerAttempts: number;
@@ -401,12 +432,23 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
       declared_difficulty: Number(q.difficulty_level),
       attempts: 0,
       correct: 0,
+      wrong: 0,
+      lastWrongAt: null,
       upperAttempts: 0,
       upperCorrect: 0,
       lowerAttempts: 0,
       lowerCorrect: 0,
     });
   }
+
+  const dailyMap = new Map<string, {
+    attempts: number;
+    totalAnswers: number;
+    wrongAnswers: number;
+    wrongQuestions: Map<number, { question_text: string; wrong_count: number }>;
+  }>();
+
+  let totalWrongAnswers = 0;
 
   for (const attempt of attempts) {
     let items: GradedAttemptItem[] = [];
@@ -417,6 +459,17 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
     const aid = Number(attempt.id);
     const inUpper = upperIds.has(aid);
     const inLower = lowerIds.has(aid);
+    const attemptTs = attempt.submitted_at ?? attempt.started_at;
+    const attemptIso = attemptTs ? new Date(attemptTs).toISOString() : null;
+    const dateKey = toLocalDateKey(attemptTs);
+
+    const dayEntry = dailyMap.get(dateKey) ?? {
+      attempts: 0,
+      totalAnswers: 0,
+      wrongAnswers: 0,
+      wrongQuestions: new Map<number, { question_text: string; wrong_count: number }>(),
+    };
+    dayEntry.attempts += 1;
 
     for (const item of items) {
       const qid = Number(item.question_id);
@@ -427,13 +480,31 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
         declared_difficulty: Number(item.difficulty_level),
         attempts: 0,
         correct: 0,
+        wrong: 0,
+        lastWrongAt: null,
         upperAttempts: 0,
         upperCorrect: 0,
         lowerAttempts: 0,
         lowerCorrect: 0,
       };
       entry.attempts += 1;
-      if (item.is_correct) entry.correct += 1;
+      dayEntry.totalAnswers += 1;
+      if (item.is_correct) {
+        entry.correct += 1;
+      } else {
+        entry.wrong += 1;
+        totalWrongAnswers += 1;
+        dayEntry.wrongAnswers += 1;
+        if (attemptIso && (!entry.lastWrongAt || attemptIso > entry.lastWrongAt)) {
+          entry.lastWrongAt = attemptIso;
+        }
+        const qDay = dayEntry.wrongQuestions.get(qid) ?? {
+          question_text: entry.question_text || item.question_text,
+          wrong_count: 0,
+        };
+        qDay.wrong_count += 1;
+        dayEntry.wrongQuestions.set(qid, qDay);
+      }
       if (inUpper) {
         entry.upperAttempts += 1;
         if (item.is_correct) entry.upperCorrect += 1;
@@ -444,11 +515,31 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
       }
       statsMap.set(qid, entry);
     }
+
+    dailyMap.set(dateKey, dayEntry);
   }
+
+  const dailyWrongStats: DailyStageTestWrongStat[] = Array.from(dailyMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, d]) => ({
+      date,
+      attempts: d.attempts,
+      total_answers: d.totalAnswers,
+      wrong_answers: d.wrongAnswers,
+      wrong_rate_pct: d.totalAnswers > 0 ? Math.round((d.wrongAnswers / d.totalAnswers) * 100) : 0,
+      wrong_questions: Array.from(d.wrongQuestions.entries())
+        .map(([question_id, info]) => ({
+          question_id,
+          question_text: info.question_text,
+          wrong_count: info.wrong_count,
+        }))
+        .sort((a, b) => b.wrong_count - a.wrong_count || a.question_id - b.question_id),
+    }));
 
   const items: ItemAnalysisRow[] = Array.from(statsMap.entries())
     .map(([qid, s]) => {
       const correctRatePct = s.attempts > 0 ? Math.round((s.correct / s.attempts) * 100) : 0;
+      const wrongRatePct = s.attempts > 0 ? Math.round((s.wrong / s.attempts) * 100) : 0;
       let discriminationIndex: number | null = null;
       if (s.upperAttempts >= 2 && s.lowerAttempts >= 2) {
         const upperRate = s.upperCorrect / s.upperAttempts;
@@ -464,12 +555,15 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
         declared_difficulty: s.declared_difficulty,
         attempts: s.attempts,
         correct_count: s.correct,
+        wrong_count: s.wrong,
         correct_rate_pct: correctRatePct,
+        wrong_rate_pct: wrongRatePct,
+        last_wrong_at: s.lastWrongAt,
         discrimination_index: discriminationIndex,
         flags,
       };
     })
-    .sort((a, b) => b.flags.length - a.flags.length || a.correct_rate_pct - b.correct_rate_pct);
+    .sort((a, b) => b.flags.length - a.flags.length || b.wrong_count - a.wrong_count || a.correct_rate_pct - b.correct_rate_pct);
 
   return {
     test_id: Number(test.id),
@@ -480,7 +574,9 @@ export async function getStageTestAnalytics(testId: number): Promise<StageTestAn
     pass_count: passCount,
     pass_rate_pct: passRatePct,
     avg_score: avgScore,
+    total_wrong_answers: totalWrongAnswers,
     flagged_count: items.filter((i) => i.flags.length > 0).length,
+    daily_wrong_stats: dailyWrongStats,
     items,
   };
 }

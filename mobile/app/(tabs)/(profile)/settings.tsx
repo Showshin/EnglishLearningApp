@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,18 +14,26 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/auth-context';
 import Colors from '@/constants/Colors';
 import { useAppTheme, type AppTheme } from '@/contexts/theme-context';
 import LearningWebScreen from '@/components/LearningWebScreen';
+import TabHeader from '@/components/TabHeader';
 
 type SettingsForm = 'profile' | 'password' | null;
+
+const profileLinks = [
+  { href: '/arena', label: 'Thi đua', description: 'Thách đấu và luyện từ vựng', icon: { ios: 'bolt', android: 'bolt', web: 'bolt' } },
+  { href: '/translate', label: 'Dịch', description: 'Dịch văn bản và tài liệu', icon: { ios: 'character.bubble', android: 'translate', web: 'translate' } },
+] as const;
 
 export default function SettingsScreen() {
   return <LearningWebScreen mode="profile" fallback={<NativeSettingsScreen />} />;
 }
 
 function NativeSettingsScreen() {
+  const router = useRouter();
   const { user, logout, updateProfile, changePassword } = useAuth();
   const { theme, isDark, error: themeError, setTheme } = useAppTheme();
   const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
@@ -118,11 +127,9 @@ function NativeSettingsScreen() {
   const cardStyle = { backgroundColor: colors.cardBackground, borderColor: colors.border };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, { color: colors.text }]}>Cài đặt</Text>
-        <Text style={[styles.email, { color: colors.textMuted }]}>{user?.email ?? ''}</Text>
-
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.cardBackground }]}>
+      <TabHeader title="Hồ sơ" />
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {themeSaveError || themeError ? (
           <Text accessibilityRole="alert" style={styles.errorText}>{themeSaveError ?? themeError}</Text>
         ) : null}
@@ -176,6 +183,22 @@ function NativeSettingsScreen() {
             />
           </View>
         </View>
+
+        {profileLinks.map(({ href, label, description, icon }) => (
+          <Pressable
+            key={href}
+            accessibilityRole="button"
+            onPress={() => router.push(href)}
+            style={[styles.settingRow, styles.groupCard, cardStyle]}
+          >
+            <SymbolView name={icon} size={26} tintColor={colors.tint} />
+            <View style={styles.rowCopy}>
+              <Text style={[styles.settingTitle, { color: colors.text }]}>{label}</Text>
+              <Text style={[styles.settingDescription, { color: colors.textMuted }]}>{description}</Text>
+            </View>
+            <Text style={[styles.rowChevron, { color: colors.tint }]}>→</Text>
+          </Pressable>
+        ))}
 
         <Pressable onPress={() => void logout()} style={[styles.logoutButton, { backgroundColor: isDark ? '#21262D' : '#E5F8FC' }]}>
           <Text style={[styles.logoutText, { color: isDark ? colors.text : '#007E9F' }]}>Đăng xuất</Text>
@@ -308,18 +331,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F8FA',
   },
   content: {
-    padding: 24,
-    paddingTop: 36,
+    padding: 16,
     paddingBottom: 48,
     gap: 16,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-  },
-  email: {
-    fontSize: 15,
-    marginTop: -8,
   },
   groupCard: {
     borderWidth: 1,

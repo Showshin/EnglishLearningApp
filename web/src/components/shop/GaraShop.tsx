@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Lock } from '@phosphor-icons/react'
+import { Coins, Lock } from '@phosphor-icons/react'
 import { StreakShieldArt } from '../StreakShieldArt'
 import { CosmeticPreview } from './CosmeticPreview'
 import { TurboMascot } from '../cosmetics/TurboMascot'
@@ -169,9 +169,9 @@ function GaraCard({
 }
 
 /** Gara Engorace - the shop. One vertical flow: header pills, the stall banner with Bác Turbo, the tab strip, then one section per slot. Balance and level show as read-only pills. */
-export function GaraShop({ focusRequest = 0 }: { focusRequest?: number }) {
+export function GaraShop({ focusRequest = 0, embedded = false }: { focusRequest?: number; embedded?: boolean }) {
   const { t } = useI18n()
-  const { shop, wallet, loading, purchase, equip, unequip } = useWallet()
+  const { shop, wallet, loading, loadError, refresh, purchase, equip, unequip } = useWallet()
   const [filter, setFilter] = useState<{ tab: GaraTab; request: number }>({ tab: 'all', request: focusRequest })
   const tab = filter.request === focusRequest ? filter.tab : 'all'
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -223,27 +223,47 @@ export function GaraShop({ focusRequest = 0 }: { focusRequest?: number }) {
 
   return (
     <div className="tab-view-container gara-v2">
-      <header className="gara-v2-head">
-        <div>
-          <h1>Gara Engorace</h1>
-          <p>Tiêu Race Coin để mở xe, khung avatar, nền và vật phẩm hỗ trợ.</p>
+      {embedded ? (
+        <header className="mobile-tab-header">
+          <h1 className="mobile-tab-title">{t.navShop}</h1>
+          {wallet && <div className="mobile-tab-actions">
+            <span className="mobile-header-stat">{t.walletLevel} {level}</span>
+            <span className="mobile-header-stat mobile-coins" data-buddy-target="wallet:summary">
+              <Coins size={20} weight="fill" aria-hidden="true" />
+              {formatCompact(coins)} RC
+            </span>
+          </div>}
+        </header>
+      ) : (
+        <header className="gara-v2-head">
+          <div>
+            <h1>Gara Engorace</h1>
+            <p>Tiêu Race Coin để mở xe, khung avatar, nền và vật phẩm hỗ trợ.</p>
+          </div>
+          <div className="gara-v2-pills">
+            <span className="gc-pill" data-buddy-target="wallet:summary">
+              <i className="gc-coin" aria-hidden="true" />
+              {formatCompact(coins)} RC
+            </span>
+            <span className="gc-pill">
+              Cấp {level}
+              <small>{wallet?.level_progress.xp_to_next_level !== null
+                ? `${wallet?.level_progress.xp_to_next_level} XP tới cấp ${level + 1}`
+                : 'Cấp tối đa'}</small>
+            </span>
+            <span className="gc-pill">
+              {wallet?.tier ? tierLabel(t, wallet.tier) : t.tierUnranked}
+            </span>
+          </div>
+        </header>
+      )}
+
+      {embedded && loadError && (
+        <div className="gara-catalog-retry" role="alert">
+          <p>{shop.length ? 'Chưa thể cập nhật danh mục.' : 'Không tải được danh mục Gara.'}</p>
+          <button type="button" className="gc-btn is-quiet" onClick={refresh}>Tải lại danh mục</button>
         </div>
-        <div className="gara-v2-pills">
-          <span className="gc-pill" data-buddy-target="wallet:summary">
-            <i className="gc-coin" aria-hidden="true" />
-            {formatCompact(coins)} RC
-          </span>
-          <span className="gc-pill">
-            Cấp {level}
-            <small>{wallet?.level_progress.xp_to_next_level !== null
-              ? `${wallet?.level_progress.xp_to_next_level} XP tới cấp ${level + 1}`
-              : 'Cấp tối đa'}</small>
-          </span>
-          <span className="gc-pill">
-            {wallet?.tier ? tierLabel(t, wallet.tier) : t.tierUnranked}
-          </span>
-        </div>
-      </header>
+      )}
 
       <section className="gara-stall">
         <div className="gara-stall-awning" aria-hidden="true" />
@@ -360,7 +380,7 @@ export function GaraShop({ focusRequest = 0 }: { focusRequest?: number }) {
 
       {loading && shop.length === 0 ? (
         <div className="shop-state">
-          <LoadingDots label="Đang mở gara..." />
+          <LoadingDots label="Đang tải danh mục Gara…" />
         </div>
       ) : (
         sections.map((section) => (

@@ -102,7 +102,7 @@
 .ore-crest.is-locked { opacity: .65; }
 
 .rank-heading { text-align: center; }
-.rank-heading h1 {
+.rank-heading :is(h1, h2) {
   margin: 0;
   color: var(--rank-ink);
   font: 800 34px/1.1 "Baloo 2", "Be Vietnam Pro", sans-serif;
@@ -336,7 +336,7 @@
     letter-spacing: -0.03em;
     white-space: normal;
   }
-  .rank-heading h1 { font-size: 30px; }
+  .rank-heading :is(h1, h2) { font-size: 30px; }
   .rank-zone-heading { gap: 7px; padding-inline: 11px; font-size: 11px; letter-spacing: 0.045em; }
   .rank-zone-heading small { font-size: 10px; }
   .rank-row {

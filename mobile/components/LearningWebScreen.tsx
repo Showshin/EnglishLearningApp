@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/auth-context';
 import { useAppTheme } from '@/contexts/theme-context';
@@ -35,18 +35,17 @@ export default function LearningWebScreen({
   const { token, user, getCurrentUser, logout } = useAuth();
   const { theme, setTheme } = useAppTheme();
   const router = useRouter();
+  const isFocused = useIsFocused();
   const [revision, setRevision] = useState(0);
   const [loadedDocument, setLoadedDocument] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ key: string; attempts: number } | null>(null);
   const focusedBefore = useRef(false);
-  // The embedded profile loads and updates its own account state via /auth/me.
-  const frameUser = mode === 'profile' ? null : user;
+  const frameUser = mode === 'profile' || mode === 'roadmap' || mode === 'gara' ? null : user;
   const id = frameUser?.id;
   const name = frameUser?.name;
   const avatarUrl = frameUser?.avatar_url;
-  const screenBackground = mode === 'roadmap' && Platform.OS !== 'web'
-    ? '#0F1928'
-    : Colors[theme].background;
+  const hasTabHeader = mode === 'roadmap' || mode === 'gara' || mode === 'profile' || mode === 'ranking';
+  const screenBackground = hasTabHeader ? Colors[theme].cardBackground : Colors[theme].background;
 
   useFocusEffect(useCallback(() => {
     if (mode !== 'roadmap' && mode !== 'ranking' && mode !== 'gara' && mode !== 'profile') return;
@@ -62,14 +61,25 @@ export default function LearningWebScreen({
     parentOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '',
   }, Platform.OS === 'web') : '', [mode, lessonId, lessonTitle, revealLessonId, token, id, name, avatarUrl, theme]);
 
-  // Remount the roadmap after returning from a lesson so it reloads server progress.
-  const documentKey = `${mode}:${revision}:${lessonId ?? ''}:${revealLessonId ?? ''}:${theme}`;
+  const refreshInPlace = mode === 'roadmap' || mode === 'gara';
+  const loadKey = `${mode}:${refreshInPlace ? 0 : revision}:${lessonId ?? ''}:${revealLessonId ?? ''}:${theme}`;
+  const attempts = failure?.key === loadKey ? failure.attempts : 0;
+  const failed = attempts >= (mode === 'gara' ? 2 : 1);
+  const documentKey = `${loadKey}:${attempts}`;
+  const activeDocument = useRef(documentKey);
+  activeDocument.current = documentKey;
   const ready = loadedDocument === documentKey;
+  const onLoadFailure = useCallback(() => {
+    if (activeDocument.current !== documentKey) return;
+    setFailure((previous) => previous?.key === loadKey && previous.attempts > attempts
+      ? previous : { key: loadKey, attempts: attempts + 1 });
+  }, [attempts, documentKey, loadKey]);
+
   useEffect(() => {
-    if (!html || ready || failed) return;
-    const timeout = setTimeout(() => setFailed(true), 15_000);
+    if (!html || ready || failed || !isFocused) return;
+    const timeout = setTimeout(onLoadFailure, 15_000);
     return () => clearTimeout(timeout);
-  }, [failed, html, ready, documentKey]);
+  }, [failed, html, ready, isFocused, onLoadFailure]);
 
   function goBack() {
     if (router.canGoBack()) router.back();
@@ -77,6 +87,7 @@ export default function LearningWebScreen({
   }
 
   function handleMessage(data: string) {
+    if (activeDocument.current !== documentKey) return;
     let event: { type?: string; id?: unknown; title?: unknown; active?: unknown; theme?: unknown };
     try {
       event = JSON.parse(data);
@@ -99,13 +110,19 @@ export default function LearningWebScreen({
         }
         break;
       case 'settings':
-        if (mode === 'roadmap') router.navigate('/(tabs)/settings');
+        if (mode === 'roadmap') router.navigate('/settings');
         break;
       case 'review':
         if (mode === 'roadmap' || mode === 'profile') router.push('/review');
         break;
       case 'gara':
         if (mode === 'profile') router.navigate('/(tabs)/gara');
+        break;
+      case 'arena':
+        if (mode === 'profile') router.push('/arena');
+        break;
+      case 'translate':
+        if (mode === 'profile') router.push('/translate');
         break;
       case 'logout':
         if (mode === 'profile') void logout().catch(() => {});
@@ -148,7 +165,7 @@ export default function LearningWebScreen({
   return (
     <Container
       style={{ flex: 1, backgroundColor: screenBackground }}
-      edges={mode === 'lesson' || mode === 'review' ? ['top', 'bottom'] : ['top']}
+      edges={mode === 'lesson' || mode === 'review' ? ['top', 'bottom'] : mode === 'arena' || mode === 'translate' ? [] : ['top', 'left', 'right']}
     >
       <LearningWebFrame
         key={documentKey}
@@ -156,9 +173,10 @@ export default function LearningWebScreen({
         baseUrl={`${new URL(API_BASE_URL).origin}/`}
         assetSet={mode === 'roadmap' || mode === 'arena' || mode === 'gara' || mode === 'profile' ? mode : undefined}
         title={screenTitles[mode]}
+        refreshRequest={refreshInPlace ? revision : 0}
         arenaLeaveRequest={arenaLeaveRequest}
         onMessage={handleMessage}
-        onError={() => setFailed(true)}
+        onError={onLoadFailure}
       />
       {!ready && (
         <View pointerEvents="none" style={[styles.loading, { backgroundColor: screenBackground }]}>

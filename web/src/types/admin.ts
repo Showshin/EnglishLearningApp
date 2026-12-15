@@ -510,9 +510,27 @@ export interface AdminItemAnalysisRow {
   declared_difficulty: number
   attempts: number
   correct_count: number
+  wrong_count: number
   correct_rate_pct: number
+  wrong_rate_pct: number
+  last_wrong_at: string | null
   discrimination_index: number | null
   flags: Array<'too_easy' | 'too_hard' | 'difficulty_mismatch' | 'low_discrimination'>
+}
+
+export interface AdminDailyWrongQuestionStat {
+  question_id: number
+  question_text: string
+  wrong_count: number
+}
+
+export interface AdminDailyStageTestWrongStat {
+  date: string
+  attempts: number
+  total_answers: number
+  wrong_answers: number
+  wrong_rate_pct: number
+  wrong_questions: AdminDailyWrongQuestionStat[]
 }
 
 export interface AdminStageTestAnalytics {
@@ -524,6 +542,8 @@ export interface AdminStageTestAnalytics {
   pass_count: number
   pass_rate_pct: number
   avg_score: number | null
+  total_wrong_answers: number
   flagged_count: number
+  daily_wrong_stats: AdminDailyStageTestWrongStat[]
   items: AdminItemAnalysisRow[]
 }

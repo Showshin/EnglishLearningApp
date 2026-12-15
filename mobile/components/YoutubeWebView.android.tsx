@@ -1,20 +1,19 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
-import WebView from 'react-native-webview/lib/WebView.android';
+import { forwardRef, useImperativeHandle, useRef, type ComponentType, type RefAttributes } from 'react';
+import WebView from 'react-native-webview';
+import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes';
 import type { YoutubeWebViewHandle, YoutubeWebViewProps } from './YoutubeWebView.types';
 
+const NativeWebView = WebView as unknown as ComponentType<AndroidWebViewProps & RefAttributes<YoutubeWebViewHandle>>;
+
 const YoutubeWebView = forwardRef<YoutubeWebViewHandle, YoutubeWebViewProps>(function YoutubeWebView(props, ref) {
-  const nativeRef = useRef<unknown>(null);
+  const nativeRef = useRef<YoutubeWebViewHandle>(null);
   useImperativeHandle(ref, () => ({
     injectJavaScript(script) {
-      const current = nativeRef.current;
-      if (typeof current === 'object' && current !== null && 'injectJavaScript' in current) {
-        const inject = current.injectJavaScript;
-        if (typeof inject === 'function') inject.call(current, script);
-      }
+      nativeRef.current?.injectJavaScript(script);
     },
   }), []);
   return (
-    <WebView
+    <NativeWebView
       ref={nativeRef}
       source={props.source}
       originWhitelist={props.originWhitelist}

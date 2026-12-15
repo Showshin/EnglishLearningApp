@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import { serveArenaImage } from '@/learning-web/serve-arena-image';
 import type { LearningWebFrameProps } from './LearningWebFrame.types';
 
-export default function LearningWebFrame({ html, title, assetSet, arenaLeaveRequest, onMessage, onError }: LearningWebFrameProps) {
+export default function LearningWebFrame({ html, title, assetSet, refreshRequest, arenaLeaveRequest, onMessage, onError }: LearningWebFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const handler = useRef(onMessage);
   const previousRequest = useRef(arenaLeaveRequest);
+  const previousRefresh = useRef(refreshRequest);
   handler.current = onMessage;
 
   useEffect(() => {
@@ -19,6 +20,12 @@ export default function LearningWebFrame({ html, title, assetSet, arenaLeaveRequ
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, [assetSet]);
+
+  useEffect(() => {
+    if (previousRefresh.current === refreshRequest) return;
+    previousRefresh.current = refreshRequest;
+    frame.current?.contentWindow?.dispatchEvent(new Event(assetSet === 'gara' ? 'study-refresh' : 'focus'));
+  }, [assetSet, refreshRequest]);
 
   useEffect(() => {
     if (previousRequest.current === arenaLeaveRequest) return;

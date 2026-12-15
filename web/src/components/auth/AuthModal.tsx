@@ -247,7 +247,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="auth-social">
           <div className="auth-social-row">
             {googleReady ? (
-              <div className="auth-social-google" ref={googleSlotRef} />
+              <div
+                className="auth-social-google-wrap"
+                title="Đăng nhập bằng Google"
+              >
+                <span className="auth-social-btn" aria-hidden="true">
+                  <img src="/social/google.svg" alt="Google" width={36} height={36} />
+                </span>
+                <div className="auth-social-google-overlay" ref={googleSlotRef} />
+              </div>
             ) : (
               <button
                 type="button"
@@ -256,7 +264,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 title="Đăng nhập bằng Google"
                 onClick={() => setSocialError('Chưa cấu hình Google Client ID ở backend.')}
               >
-                <img src="/social/google.svg" alt="" width={20} height={20} />
+                <img src="/social/google.svg" alt="Google" width={36} height={36} />
               </button>
             )}
             <button
@@ -266,7 +274,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               title="Đăng nhập bằng Facebook"
               onClick={handleFacebook}
             >
-              <img src="/social/facebook.svg" alt="" width={20} height={20} />
+              <img src="/social/facebook.svg" alt="Facebook" width={36} height={36} />
             </button>
           </div>
 

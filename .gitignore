@@ -19,6 +19,10 @@ docs/
 
 # Agent skills & tooling
 .agents/
+.serena/
+AI_MIGRATION/
+AGENTS.md
+AI_CONTEXT.xml
 skills/
 skills-lock.json
 *.skill

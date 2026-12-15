@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import { ArrowRight, BookOpenText, Camera, CaretRight, Checks, Coins, Lightning, Medal, SignOut } from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
 import { ApiError } from '../../services/apiClient'
 import { AccountActions } from '../AccountActions'
 import { useAuth } from '../../context/AuthContext'
@@ -26,9 +27,32 @@ interface ProfileViewProps {
   onOpenReview: () => void
   onOpenGarage: () => void
   onOpenLesson: (lessonId: number, title: string) => void
+  learningShortcuts?: ReactNode
+  embedded?: boolean
 }
 
-export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson }: ProfileViewProps) {
+interface ProfileShortcutProps {
+  icon: Icon
+  title: string
+  description: string
+  onClick: () => void
+  isReview?: boolean
+}
+
+export function ProfileShortcut({ icon: ShortcutIcon, title, description, onClick, isReview }: ProfileShortcutProps) {
+  return (
+    <button type="button" className="profile-review" onClick={onClick} data-open-review={isReview}>
+      <ShortcutIcon className="profile-review-symbol" size={32} weight="duotone" aria-hidden="true" />
+      <span className="profile-review-copy">
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+      <ArrowRight size={16} weight="bold" aria-hidden="true" />
+    </button>
+  )
+}
+
+export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson, learningShortcuts, embedded = false }: ProfileViewProps) {
   const { t, lang } = useI18n()
   const { user, uploadAvatar } = useAuth()
   const { stages, loading } = useLearning()
@@ -132,6 +156,22 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
   const flameState = streak > 0
     ? (wallet?.boosters.streak_shields ? 'ice' : 'happy')
     : (wallet?.streak_lost_recent ? 'sad' : 'grey')
+  const stats = (
+    <ul className="profile-numbers">
+      <li>
+        <Lightning className="profile-stat-icon is-xp" size={32} weight="fill" aria-hidden="true" />
+        <span className="profile-stat-copy"><strong>{formatCompact(xp)}</strong><small>{t.statXpLabel}</small></span>
+      </li>
+      <li>
+        <Checks className="profile-stat-icon is-done" size={33} weight="bold" aria-hidden="true" />
+        <span className="profile-stat-copy"><strong>{loading && !lessons.length ? '…' : `${done}/${lessons.length}`}</strong><small>{t.statLessonsLabel}</small></span>
+      </li>
+      <li>
+        <StreakFlame size={embedded ? 15 : 25} state={flameState} />
+        <span className="profile-stat-copy"><strong>{streak}</strong><small>{t.statStreakLabel}</small></span>
+      </li>
+    </ul>
+  )
 
   return (
     <div
@@ -149,10 +189,12 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
       data-user-coins={coins}
       data-user-level={level}
     >
-      <header className="profile-page-intro">
-        <h1>{t.profileTitle}</h1>
-        <p>{t.profileDesc}</p>
-      </header>
+      {!embedded && (
+        <header className="profile-page-intro">
+          <h1>{t.profileTitle}</h1>
+          <p>{t.profileDesc}</p>
+        </header>
+      )}
 
       <div className="profile-grid">
         <section className="profile-identity">
@@ -202,33 +244,22 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
               {avatarProgress !== null && <progress className="avatar-upload-progress" max={100} value={avatarProgress} aria-label={t.avatarUploading(avatarProgress)} />}
               {avatarMessage && <p className={`avatar-upload-message${avatarMessage.error ? ' is-error' : ''}`} role="status">{avatarMessage.text}</p>}
             </div>
+            {embedded && stats}
           </section>
 
-          <ul className="profile-numbers">
-            <li>
-              <Lightning className="profile-stat-icon is-xp" size={32} weight="fill" aria-hidden="true" />
-              <span className="profile-stat-copy"><strong>{formatCompact(xp)}</strong><small>{t.statXpLabel}</small></span>
-            </li>
-            <li>
-              <Checks className="profile-stat-icon is-done" size={33} weight="bold" aria-hidden="true" />
-              <span className="profile-stat-copy"><strong>{loading && !lessons.length ? '…' : `${done}/${lessons.length}`}</strong><small>{t.statLessonsLabel}</small></span>
-            </li>
-            <li>
-              <StreakFlame size={25} state={flameState} />
-              <span className="profile-stat-copy"><strong>{streak}</strong><small>{t.statStreakLabel}</small></span>
-            </li>
-          </ul>
+          {!embedded && stats}
 
           <BoosterStatus boosters={wallet?.boosters} />
 
-          <button type="button" className="profile-review" onClick={onOpenReview} data-open-review="true">
-            <BookOpenText className="profile-review-symbol" size={32} weight="duotone" aria-hidden="true" />
-            <span className="profile-review-copy">
-              <strong>{t.navReview}</strong>
-              <small>{t.profileReviewHint}</small>
-            </span>
-            <ArrowRight size={16} weight="bold" />
-          </button>
+          <ProfileShortcut
+            icon={BookOpenText}
+            title={t.navReview}
+            description={t.profileReviewHint}
+            onClick={onOpenReview}
+            isReview
+          />
+
+          {learningShortcuts}
 
           <section className="profile-path" data-buddy-target="profile:path">
             <header>

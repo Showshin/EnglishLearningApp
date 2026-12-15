@@ -6,13 +6,13 @@ import type {
   Wallet,
 } from '../types/gamification'
 
-export async function getWalletApi(): Promise<Wallet> {
-  const data = await requestApi<{ wallet: Wallet }>('/api/wallet')
+export async function getWalletApi(signal?: AbortSignal): Promise<Wallet> {
+  const data = await requestApi<{ wallet: Wallet }>('/api/wallet', { signal })
   return data.wallet
 }
 
-export async function getShopApi(): Promise<ShopResponse> {
-  return requestApi<ShopResponse>('/api/shop')
+export async function getShopApi(signal?: AbortSignal): Promise<ShopResponse> {
+  return requestApi<ShopResponse>('/api/shop', { signal })
 }
 
 export async function purchaseItemApi(itemId: number): Promise<{ item: ShopItem; coins: number }> {
@@ -38,7 +38,7 @@ export async function unequipSlotApi(slot: string): Promise<ShopItem> {
   return data.item
 }
 
-export async function getLeagueApi(): Promise<LeagueView> {
-  const data = await requestApi<{ league: LeagueView }>('/api/league')
+export async function getLeagueApi(signal?: AbortSignal): Promise<LeagueView> {
+  const data = await requestApi<{ league: LeagueView }>('/api/league', { signal })
   return data.league
 }

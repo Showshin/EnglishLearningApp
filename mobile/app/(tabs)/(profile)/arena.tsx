@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler } from 'react-native';
-import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
+import { useFocusEffect, usePreventRemove } from 'expo-router';
 import LearningWebScreen from '@/components/LearningWebScreen';
 import NativeBattleScreen from '@/components/battle/NativeBattleScreen';
 import { useAppDialog } from '@/contexts/app-dialog-context';
@@ -8,7 +7,6 @@ import { useAuth } from '@/contexts/auth-context';
 import { registerArenaNavigation } from '@/services/arena-navigation';
 
 export default function ArenaScreen() {
-  const router = useRouter();
   const { showAppDialog } = useAppDialog();
   const { token } = useAuth();
   const [focused, setFocused] = useState(false);
@@ -45,15 +43,7 @@ export default function ArenaScreen() {
     };
   }, []));
 
-  useFocusEffect(useCallback(() => {
-    const unregister = registerArenaNavigation(confirmLeave);
-    const hardwareBack = BackHandler.addEventListener('hardwareBackPress', () =>
-      confirmLeave(() => router.navigate('/(tabs)')));
-    return () => {
-      unregister();
-      hardwareBack.remove();
-    };
-  }, [confirmLeave, router]));
+  useFocusEffect(useCallback(() => registerArenaNavigation(confirmLeave), [confirmLeave]));
 
   const finishLeaving = useCallback(() => {
     const proceed = afterLeave.current;

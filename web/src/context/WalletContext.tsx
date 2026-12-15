@@ -16,6 +16,7 @@ interface WalletContextValue {
   shop: ShopItem[]
   league: LeagueView | null
   loading: boolean
+  loadError: boolean
   refresh: () => void
   purchase: (itemId: number) => Promise<void>
   equip: (itemId: number) => Promise<void>
@@ -24,23 +25,26 @@ interface WalletContextValue {
 
 const WalletContext = createContext<WalletContextValue | undefined>(undefined)
 
-function WalletProviderInner({ token, children }: { token: string | null; children: ReactNode }) {
+function WalletProviderInner({ token, shopOnly, children }: { token: string | null; shopOnly: boolean; children: ReactNode }) {
   const { refreshUser } = useAuth()
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [shop, setShop] = useState<ShopItem[]>([])
   const [league, setLeague] = useState<LeagueView | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const lastFocusRefresh = useRef(0)
 
   useEffect(() => {
     if (!token) return
     let cancelled = false
+    const controller = new AbortController()
+    const timeout = shopOnly ? window.setTimeout(() => controller.abort(), 12_000) : undefined
 
     Promise.all([
-      getWalletApi(),
-      getShopApi(),
-      getLeagueApi(),
+      getWalletApi(controller.signal),
+      getShopApi(controller.signal),
+      shopOnly ? Promise.resolve(null) : getLeagueApi(controller.signal),
     ])
       .then(([walletData, shopData, leagueData]) => {
         if (cancelled) return
@@ -48,17 +52,26 @@ function WalletProviderInner({ token, children }: { token: string | null; childr
         setShop(shopData.items)
         setLeague(leagueData)
         setLoading(false)
+        setLoadError(false)
       })
       .catch(() => {
+        controller.abort()
         if (cancelled) return
-        // The economy is an enhancement; a failed load must not blank the app.
         setLoading(false)
+        setLoadError(true)
       })
+      .finally(() => window.clearTimeout(timeout))
 
-    return () => { cancelled = true }
-  }, [token, reloadKey])
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [token, reloadKey, shopOnly])
 
   const refresh = useCallback(() => {
+    setLoading(true)
+    setLoadError(false)
     setReloadKey((key) => key + 1)
   }, [])
 
@@ -70,13 +83,19 @@ function WalletProviderInner({ token, children }: { token: string | null; childr
       lastFocusRefresh.current = now
       refresh()
     }
+    function refreshShop() {
+      lastFocusRefresh.current = Date.now()
+      refresh()
+    }
     window.addEventListener('focus', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
+    if (shopOnly) window.addEventListener('study-refresh', refreshShop)
     return () => {
       window.removeEventListener('focus', refreshOnReturn)
       document.removeEventListener('visibilitychange', refreshOnReturn)
+      window.removeEventListener('study-refresh', refreshShop)
     }
-  }, [refresh, token])
+  }, [refresh, shopOnly, token])
 
   const purchase = useCallback(async (itemId: number) => {
     await purchaseItemApi(itemId)
@@ -95,17 +114,17 @@ function WalletProviderInner({ token, children }: { token: string | null; childr
   }, [])
 
   const value = useMemo<WalletContextValue>(
-    () => ({ wallet, shop, league, loading, refresh, purchase, equip, unequip }),
-    [wallet, shop, league, loading, refresh, purchase, equip, unequip],
+    () => ({ wallet, shop, league, loading, loadError, refresh, purchase, equip, unequip }),
+    [wallet, shop, league, loading, loadError, refresh, purchase, equip, unequip],
   )
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>
 }
 
-export function WalletProvider({ children }: { children: ReactNode }) {
+export function WalletProvider({ children, shopOnly = false }: { children: ReactNode; shopOnly?: boolean }) {
   const { token } = useAuth()
   return (
-    <WalletProviderInner key={token ?? 'anonymous'} token={token}>
+    <WalletProviderInner key={token ?? 'anonymous'} token={token} shopOnly={shopOnly}>
       {children}
     </WalletProviderInner>
   )

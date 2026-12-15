@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { Gear } from '@phosphor-icons/react'
+import { Gear, Lightning, Translate } from '@phosphor-icons/react'
 import '@fontsource/be-vietnam-pro/400.css'
 import '@fontsource/be-vietnam-pro/500.css'
 import '@fontsource/be-vietnam-pro/600.css'
@@ -11,7 +11,7 @@ import './index.css'
 import './dashboard.css'
 import './shop.css'
 import './motion.css'
-import { ProfileView } from './components/profile/ProfileView'
+import { ProfileShortcut, ProfileView } from './components/profile/ProfileView'
 import { ThemeSwitch } from './components/SettingsControls'
 import { AuthProvider } from './context/AuthContext'
 import { LearningProvider } from './context/LearningContext'
@@ -24,16 +24,27 @@ import { emit, prepareDocument } from 'mobile-study-runtime'
 prepareDocument(SESSION_EXPIRED_EVENT)
 
 function Profile() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const shortcuts = [
+    { type: 'arena', icon: Lightning, title: t.navCompete, description: lang === 'vi' ? 'Thách đấu và luyện từ vựng' : 'Challenge others and practise vocabulary' },
+    { type: 'translate', icon: Translate, title: t.navTranslateShort, description: lang === 'vi' ? 'Dịch văn bản và tài liệu' : 'Translate text and documents' },
+  ] as const
   return (
     <div className="app-shell embedded-learning">
       <div className="app-main">
-        <main className="learning-page embedded-profile">
-          <details className="embedded-profile-settings">
-            <summary aria-label={t.settings}><Gear size={22} /></summary>
-            <div><ThemeSwitch /></div>
-          </details>
+        <main className="learning-page embedded-profile mobile-tab-page">
+          <header className="mobile-tab-header">
+            <h1 className="mobile-tab-title">{lang === 'vi' ? 'Hồ sơ' : t.navProfile}</h1>
+            <details className="embedded-profile-settings">
+              <summary aria-label={t.settings}><Gear size={22} aria-hidden="true" /></summary>
+              <div><ThemeSwitch /></div>
+            </details>
+          </header>
           <ProfileView
+            embedded
+            learningShortcuts={shortcuts.map(({ type, icon, title, description }) => (
+              <ProfileShortcut key={type} icon={icon} title={title} description={description} onClick={() => emit({ type })} />
+            ))}
             onLogout={() => emit({ type: 'logout' })}
             onOpenReview={() => emit({ type: 'review' })}
             onOpenGarage={() => emit({ type: 'gara' })}

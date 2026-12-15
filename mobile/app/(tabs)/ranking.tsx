@@ -4,7 +4,6 @@ import {
   Dimensions,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -13,12 +12,14 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop, Svg } from 'react-native-svg';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/contexts/auth-context';
 import { useAppTheme, type AppTheme } from '@/contexts/theme-context';
 import { EarnedBadge, fetchMyBadges, fetchRanking, RankingData } from '@/services/ranking';
 import LearningWebScreen from '@/components/LearningWebScreen';
+import TabHeader, { tabHeaderControlStyle } from '@/components/TabHeader';
 
 type BadgeIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type AccentKey = keyof typeof PALETTE;
@@ -190,33 +191,6 @@ function PageBackdrop({ theme }: { theme: AppTheme }) {
             />
           ))}
         </G>
-      </G>
-    </Svg>
-  );
-}
-
-function TrophyMark({ theme }: { theme: AppTheme }) {
-  const id = `trophy-${theme}`;
-  return (
-    <Svg height={64} style={styles.headerArt} viewBox="0 0 64 64" width={64}>
-      <Defs>
-        <LinearGradient id={id} x1="0" x2="0.6" y1="0" y2="1">
-          <Stop offset="0" stopColor={GOLD.from} />
-          <Stop offset="1" stopColor={GOLD.to} />
-        </LinearGradient>
-      </Defs>
-      <Path d="M21 9 H43 V25 Q43 37 32 39 Q21 37 21 25 Z" fill={`url(#${id})`} />
-      <G fill="none" stroke={GOLD.to} strokeLinecap="round" strokeWidth="3.4">
-        <Path d="M21 13 Q10 14 10 21 Q10 28 19 28" />
-        <Path d="M43 13 Q54 14 54 21 Q54 28 45 28" />
-      </G>
-      <Rect fill={GOLD.to} height="6" width="7" x="28.5" y="38" />
-      <Path d="M23 44 H41 L44 51 H20 Z" fill={`url(#${id})`} />
-      <Rect fill={GOLD.to} height="5" rx="2.5" width="30" x="17" y="51" />
-      <Path d="M32 15 L34.4 20 L39.8 20.8 L35.8 24.4 L36.8 29.8 L32 27.2 L27.2 29.8 L28.2 24.4 L24.2 20.8 L29.6 20 Z" fill="#FFFFFF" opacity="0.55" />
-      <G fill={GOLD.from} opacity={theme === 'dark' ? 0.75 : 0.95}>
-        <Path d="M53 4 L55 9 L60 11 L55 13 L53 18 L51 13 L46 11 L51 9 Z" />
-        <Path d="M9 30 L10.6 34 L14.6 35.6 L10.6 37.2 L9 41 L7.4 37.2 L3.4 35.6 L7.4 34 Z" />
       </G>
     </Svg>
   );
@@ -443,8 +417,18 @@ function NativeRankingScreen() {
   }, [myIndex, rowPitch]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme === 'dark' ? PAGE_RAMP.dark[1] : PAGE_RAMP.light[1] }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: colors.cardBackground }]}>
       <PageBackdrop theme={theme} />
+      <TabHeader title="Xếp hạng">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cài đặt"
+          onPress={() => router.push('/settings')}
+          style={({ pressed }) => [styles.settingsButton, { backgroundColor: colors.tabHeaderControl }, pressed && styles.pressed]}
+        >
+          <MaterialCommunityIcons color={colors.text} name="cog" size={20} />
+        </Pressable>
+      </TabHeader>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={(
@@ -457,22 +441,6 @@ function NativeRankingScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.scroll}
       >
-        <View style={styles.header}>
-          <TrophyMark theme={theme} />
-          <View style={styles.headerCopy}>
-            <Text style={[styles.title, { color: colors.text }]}>Ranking</Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Learn · Race · Win</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cài đặt"
-            onPress={() => router.push('/settings')}
-            style={({ pressed }) => [styles.settingsButton, { backgroundColor: colors.cardBackground, borderColor: section.chipBorder }, pressed && styles.pressed]}
-          >
-            <MaterialCommunityIcons color={colors.textMuted} name="cog" size={20} />
-          </Pressable>
-        </View>
-
         {errorMessage ? (
           <View style={styles.errorBanner}>
             <MaterialCommunityIcons color={PALETTE.coral.bright} name="alert-circle-outline" size={17} />
@@ -695,12 +663,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: 'transparent' },
   content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 32 },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
-  headerArt: { width: 64, height: 64, marginLeft: -6 },
-  headerCopy: { flex: 1, minWidth: 0, gap: 1 },
-  title: { color: '#17263B', fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-  subtitle: { color: '#64748B', fontSize: 12.5, fontWeight: '600' },
-  settingsButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21, borderWidth: 1 },
+  settingsButton: { ...tabHeaderControlStyle, alignItems: 'center', justifyContent: 'center' },
 
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, marginBottom: 14, borderRadius: 14, backgroundColor: PALETTE.coral.deep },
   errorText: { flex: 1, color: PALETTE.coral.bright, fontSize: 12, fontWeight: '600' },

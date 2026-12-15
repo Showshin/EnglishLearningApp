@@ -25,6 +25,7 @@ export interface AiChatAction {
   lessonTitle?: string;
   videoId?: number;
   videoTitle?: string;
+  itemCode?: string;
   mode?: 'open' | 'reveal';
   highlight?: string;
 }

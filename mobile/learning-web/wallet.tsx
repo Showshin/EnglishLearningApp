@@ -36,19 +36,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [league, setLeague] = useState<League | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
     const ranking = runtime.mode === 'ranking';
-    void fetch(`${runtime.apiUrl}/${ranking ? 'league' : 'wallet'}`, {
-      headers: { Authorization: `Bearer ${runtime.token}` },
-      signal: controller.signal,
-    }).then((response) => response.ok ? response.json() : null)
-      .then((body) => {
-        if (controller.signal.aborted) return;
-        if (ranking) setLeague(body?.data?.league ?? null);
-        else setWallet(body?.data?.wallet ?? null);
-      })
-      .catch(() => {});
-    return () => controller.abort();
+    let pending: AbortController | undefined;
+    function refresh() {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      void fetch(`${runtime.apiUrl}/${ranking ? 'league' : 'wallet'}`, {
+        headers: { Authorization: `Bearer ${runtime.token}` },
+        signal: controller.signal,
+      }).then((response) => response.ok ? response.json() : null)
+        .then((body) => {
+          if (controller.signal.aborted || !body?.data) return;
+          if (ranking) setLeague(body.data.league ?? null);
+          else setWallet(body.data.wallet ?? null);
+        })
+        .catch(() => {});
+    }
+    refresh();
+    if (runtime.mode === 'roadmap') window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      pending?.abort();
+    };
   }, []);
 
   return <WalletContext.Provider value={{ wallet, league }}>{children}</WalletContext.Provider>;

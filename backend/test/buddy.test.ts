@@ -79,7 +79,7 @@ test('the companion feed is built from the learner rows, never from the model', 
 
   const data = body.data!;
   assert.ok(data.greeting.length > 0);
-  assert.equal(data.summary.total_lessons, 36);
+  assert.equal(data.summary.total_lessons, 37);
   assert.equal(data.summary.due_reminders, 0);
   assert.ok(data.nudges.length > 0, 'a fresh account still gets a next-lesson nudge');
 

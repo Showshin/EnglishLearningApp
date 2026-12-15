@@ -151,7 +151,9 @@ function LeagueZoneSection({
   )
 }
 
-export function RankingsView({ onStartStudying, focusRequest = 0 }: { onStartStudying?: () => void; focusRequest?: number }) {
+export function RankingsView({ onStartStudying, focusRequest = 0, embedded = false }: {
+  onStartStudying?: () => void; focusRequest?: number; embedded?: boolean
+}) {
   const { t, lang } = useI18n()
   const { user } = useAuth()
   const { league } = useWallet()
@@ -218,6 +220,7 @@ export function RankingsView({ onStartStudying, focusRequest = 0 }: { onStartStu
     .map(({ zone, entries: members }) => zone + ':' + members[0].rank + '-' + members[members.length - 1].rank)
     .join(',')
   const ready = !loading && !error
+  const BoardHeading = embedded ? 'h2' : 'h1'
 
   return (
     <div
@@ -259,7 +262,7 @@ export function RankingsView({ onStartStudying, focusRequest = 0 }: { onStartStu
         {mode === 'league' && <LeagueLadder tier={tier} />}
 
         <header className="rank-heading">
-          <h1>{mode === 'league' ? t.rankLeagueHeading(tierLabel(t, tier)) : t.rankCareerTitle}</h1>
+          <BoardHeading>{mode === 'league' ? t.rankLeagueHeading(tierLabel(t, tier)) : t.rankCareerTitle}</BoardHeading>
           {mode === 'career' ? (
             <p className="rank-subtitle">{t.rankCareerSubtitle}</p>
           ) : (

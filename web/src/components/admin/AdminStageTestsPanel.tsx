@@ -924,7 +924,7 @@ export function AdminStageTestsPanel() {
           onClose={() => setAnalyticsModal(null)}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
               <div style={{ padding: 10, borderRadius: 10, background: 'rgba(0,0,0,0.04)' }}>
                 <small>Tổng lượt thi</small>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{analyticsModal.total_attempts}</div>
@@ -937,6 +937,12 @@ export function AdminStageTestsPanel() {
                 <small>Điểm trung bình</small>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{analyticsModal.avg_score ?? '—'}%</div>
               </div>
+              <div style={{ padding: 10, borderRadius: 10, background: 'rgba(220,38,38,0.06)' }}>
+                <small>Tổng lượt trả lời sai</small>
+                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#dc2626' }}>
+                  {analyticsModal.total_wrong_answers}
+                </div>
+              </div>
               <div style={{ padding: 10, borderRadius: 10, background: 'rgba(0,0,0,0.04)' }}>
                 <small>Câu bị gắn cờ</small>
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: analyticsModal.flagged_count > 0 ? '#dc2626' : '#166534' }}>
@@ -945,14 +951,74 @@ export function AdminStageTestsPanel() {
               </div>
             </div>
 
-            <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+            {analyticsModal.daily_wrong_stats.length > 0 && (
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 6 }}>
+                  Thống kê số câu sai theo ngày &amp; câu hỏi bị sai
+                </div>
+                <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid rgba(0,0,0,0.08)', borderRadius: 8 }}>
+                  <table className="admin-table" style={{ width: '100%', fontSize: '0.82rem' }}>
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: 'left', padding: 6 }}>Ngày</th>
+                        <th style={{ textAlign: 'center', padding: 6 }}>Lượt thi</th>
+                        <th style={{ textAlign: 'center', padding: 6 }}>Câu sai / Tổng</th>
+                        <th style={{ textAlign: 'center', padding: 6 }}>% sai</th>
+                        <th style={{ textAlign: 'left', padding: 6 }}>Các câu hỏi bị sai trong ngày</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analyticsModal.daily_wrong_stats.map((day) => (
+                        <tr key={day.date} style={{ borderTop: '1px solid rgba(0,0,0,0.06)' }}>
+                          <td style={{ padding: 6, whiteSpace: 'nowrap', fontWeight: 600 }}>{day.date}</td>
+                          <td style={{ textAlign: 'center', padding: 6 }}>{day.attempts}</td>
+                          <td style={{ textAlign: 'center', padding: 6, color: day.wrong_answers > 0 ? '#dc2626' : '#166534', fontWeight: 700 }}>
+                            {day.wrong_answers} / {day.total_answers}
+                          </td>
+                          <td style={{ textAlign: 'center', padding: 6 }}>{day.wrong_rate_pct}%</td>
+                          <td style={{ padding: 6 }}>
+                            {day.wrong_questions.length === 0 ? (
+                              <span style={{ color: '#166534' }}>Không có câu sai</span>
+                            ) : (
+                              day.wrong_questions.map((wq) => (
+                                <span
+                                  key={wq.question_id}
+                                  title={wq.question_text}
+                                  style={{
+                                    display: 'inline-block',
+                                    marginRight: 4,
+                                    marginBottom: 3,
+                                    padding: '2px 7px',
+                                    borderRadius: 6,
+                                    fontSize: '0.74rem',
+                                    background: 'rgba(220,38,38,0.1)',
+                                    color: '#991b1b',
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  #{wq.question_id} ({wq.wrong_count} lần sai)
+                                </span>
+                              ))
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div style={{ maxHeight: 300, overflowY: 'auto' }}>
               <table className="admin-table" style={{ width: '100%', fontSize: '0.84rem' }}>
                 <thead>
                   <tr>
                     <th style={{ textAlign: 'left', padding: 6 }}>Câu hỏi</th>
                     <th style={{ textAlign: 'center', padding: 6 }}>Độ khó</th>
                     <th style={{ textAlign: 'center', padding: 6 }}>Lượt</th>
+                    <th style={{ textAlign: 'center', padding: 6 }}>Số lần sai</th>
                     <th style={{ textAlign: 'center', padding: 6 }}>Tỉ lệ đúng</th>
+                    <th style={{ textAlign: 'center', padding: 6 }}>Sai gần nhất</th>
                     <th style={{ textAlign: 'left', padding: 6 }}>Cảnh báo</th>
                   </tr>
                 </thead>
@@ -962,7 +1028,13 @@ export function AdminStageTestsPanel() {
                       <td style={{ padding: 6 }}>#{item.question_id}. {item.question_text.slice(0, 72)}…</td>
                       <td style={{ textAlign: 'center', padding: 6 }}>{item.declared_difficulty}/5</td>
                       <td style={{ textAlign: 'center', padding: 6 }}>{item.attempts}</td>
+                      <td style={{ textAlign: 'center', padding: 6, color: item.wrong_count > 0 ? '#dc2626' : '#166534', fontWeight: 700 }}>
+                        {item.wrong_count} ({item.wrong_rate_pct}%)
+                      </td>
                       <td style={{ textAlign: 'center', padding: 6 }}><strong>{item.correct_rate_pct}%</strong></td>
+                      <td style={{ textAlign: 'center', padding: 6, whiteSpace: 'nowrap', fontSize: '0.78rem' }}>
+                        {item.last_wrong_at ? new Date(item.last_wrong_at).toLocaleDateString('vi-VN') : '—'}
+                      </td>
                       <td style={{ padding: 6 }}>
                         {item.flags.length === 0 ? 'Ổn định' : item.flags.map((f) => (
                           <span
