@@ -599,10 +599,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .avatar-frame-image {
   position: absolute;
   z-index: 3;
-  top: 35%;
-  left: 29%;
-  width: 42% !important;
-  height: 42% !important;
+  top: 33%;
+  left: 27%;
+  width: 46% !important;
+  height: 46% !important;
   border-width: 1px;
   box-shadow: 0 1px 0 #14203a;
 }

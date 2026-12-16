@@ -381,7 +381,11 @@ export async function loginWithProvider(
   if (linked) {
     let row = await authRepository.findUserById(Number(linked.user_id));
     if (!row) throw new HttpError(401, 'This social identity is no longer attached to an account.');
-    await authRepository.touchProviderLogin(linked.id);
+    await authRepository.touchProviderLogin(linked.id, profile.avatarUrl);
+    const fallbackAvatar = profile.avatarUrl ?? linked.avatar_url;
+    if (!row.avatar_url && fallbackAvatar) {
+      await authRepository.backfillUserAvatarIfMissing(row.id, fallbackAvatar);
+    }
     await ensureStreakState(row.id);
     row = await authRepository.findUserById(row.id) ?? row;
     return { token: issueToken(row.id), user: authRepository.toAuthUser(row) };

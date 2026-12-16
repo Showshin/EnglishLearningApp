@@ -132,6 +132,8 @@ export interface ArenaSummary {
 export interface BattleOpponent {
   userId: number
   name: string
+  avatarUrl?: string | null
+  frameVisualKey?: string | null
 }
 
 export interface BattleScore {

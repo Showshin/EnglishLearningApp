@@ -39,12 +39,52 @@ interface PlayerRow extends RowDataPacket {
   display_name: string;
 }
 
+interface PlayerProfileRow extends RowDataPacket {
+  display_name: string;
+  avatar_url: string | null;
+  frame_key: string | null;
+}
+
+export interface BattlePlayerProfile {
+  name: string;
+  avatarUrl: string | null;
+  frameVisualKey: string | null;
+}
+
 export async function getPlayerName(userId: number): Promise<string | undefined> {
   const [rows] = await pool.execute<PlayerRow[]>(
     'SELECT display_name FROM users WHERE id = ? LIMIT 1',
     [userId],
   );
   return rows[0]?.display_name;
+}
+
+export async function getPlayerProfile(userId: number): Promise<BattlePlayerProfile | undefined> {
+  const [rows] = await pool.execute<PlayerProfileRow[]>(
+    `SELECT u.display_name,
+            COALESCE(
+              NULLIF(u.avatar_url, ''),
+              (SELECT up.avatar_url
+                 FROM user_providers up
+                WHERE up.user_id = u.id AND up.avatar_url IS NOT NULL AND up.avatar_url <> ''
+                ORDER BY up.last_login_at DESC, up.id DESC
+                LIMIT 1)
+            ) AS avatar_url,
+            f.visual_key AS frame_key
+       FROM users u
+       LEFT JOIN user_equipment ef ON ef.user_id = u.id AND ef.slot = 'frame'
+       LEFT JOIN shop_items f ON f.id = ef.item_id
+      WHERE u.id = ?
+      LIMIT 1`,
+    [userId],
+  );
+  const row = rows[0];
+  if (!row) return undefined;
+  return {
+    name: row.display_name,
+    avatarUrl: row.avatar_url ?? null,
+    frameVisualKey: row.frame_key ?? null,
+  };
 }
 
 // ORDER BY RAND() makes every match draw its own random set, so two matches never share an order.

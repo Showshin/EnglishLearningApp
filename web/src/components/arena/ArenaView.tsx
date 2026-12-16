@@ -502,9 +502,9 @@ function DuelPanel({ currentUserId, onSummaryRefresh, recent }: DuelPanelProps) 
         <div className="arena-scoreboard">
           <div className="arena-side">
             <AvatarFrame
-              avatarUrl={user?.avatar_url}
-              visualKey={wallet?.equipment.frame?.visual_key ?? null}
-              size={44}
+              avatarUrl={user?.avatar_url ?? player?.avatarUrl}
+              visualKey={wallet?.equipment.frame?.visual_key ?? player?.frameVisualKey ?? null}
+              size={72}
             />
             <div className="arena-side-copy">
               <Nameplate
@@ -532,7 +532,11 @@ function DuelPanel({ currentUserId, onSummaryRefresh, recent }: DuelPanelProps) 
               <strong className="arena-side-score">{scoreFor(opponentPlayer?.userId ?? opponentId)}</strong>
               <small>{t.arenaRoundWins}</small>
             </div>
-            <AvatarFrame size={46} className="arena-avatar" />
+            <AvatarFrame
+              avatarUrl={opponentPlayer?.avatarUrl ?? opponent?.avatarUrl}
+              visualKey={opponentPlayer?.frameVisualKey ?? opponent?.frameVisualKey ?? null}
+              size={72}
+            />
           </div>
         </div>
 
@@ -656,7 +660,7 @@ function DuelPanel({ currentUserId, onSummaryRefresh, recent }: DuelPanelProps) 
               <AvatarFrame
                 avatarUrl={user?.avatar_url}
                 visualKey={wallet?.equipment.frame?.visual_key ?? null}
-                size={64}
+                size={72}
               />
               <div className="arena-v2-seat-copy">
                 <span className="arena-v2-tag">{t.arenaYou}</span>
@@ -668,7 +672,11 @@ function DuelPanel({ currentUserId, onSummaryRefresh, recent }: DuelPanelProps) 
             <div className="arena-v2-ribbon">{verdict}</div>
 
             <div className="arena-v2-seat is-rival">
-              <AvatarFrame size={64} />
+              <AvatarFrame
+                avatarUrl={opponent?.avatarUrl}
+                visualKey={opponent?.frameVisualKey ?? null}
+                size={72}
+              />
               <div className="arena-v2-seat-copy">
                 <span className="arena-v2-tag">
                   {!isCancelled && finish.winnerUserId === rivalEntry?.userId ? t.arenaWinnerTag : t.arenaOpponent}
@@ -860,7 +868,14 @@ function DuelPanel({ currentUserId, onSummaryRefresh, recent }: DuelPanelProps) 
                 </div>
                 <div className="arena-v2-versus-badge">VS</div>
                 <div className={`arena-v2-versus-slot is-empty${isSearching ? ' is-searching' : ''}`}>
-                  {isSearching ? (
+                  {isSearching && opponent ? (
+                    <AvatarFrame
+                      avatarUrl={opponent.avatarUrl}
+                      visualKey={opponent.frameVisualKey ?? null}
+                      size={92}
+                      className="arena-v2-versus-avatar"
+                    />
+                  ) : isSearching ? (
                     <span className="arena-v2-search-orb" aria-hidden="true">
                       <span className="arena-search-halo" />
                       <span className="arena-search-halo" />

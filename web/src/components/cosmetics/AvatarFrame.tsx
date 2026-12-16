@@ -23,7 +23,7 @@ export function AvatarFrame({ avatarUrl, visualKey, size = 44, className }: Avat
       aria-hidden="true"
     >
       <Art letter="" fontSize={48} small={isSmall} />
-      <Avatar src={avatarUrl} size={size * 0.42} className="avatar-frame-image" />
+      <Avatar src={avatarUrl} size={size * 0.46} className="avatar-frame-image" />
     </span>
   )
 }

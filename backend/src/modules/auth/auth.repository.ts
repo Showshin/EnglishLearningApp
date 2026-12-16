@@ -168,8 +168,8 @@ export async function createUserWithProvider(input: {
     await connection.beginTransaction();
     const username = `user-${randomUUID()}`;
     const [result] = await connection.execute<ResultSetHeader>(
-      'INSERT INTO users (username, email, password_hash, display_name, password_set) VALUES (?, ?, ?, ?, 0)',
-      [username, input.email, input.passwordHash, input.name],
+      'INSERT INTO users (username, email, password_hash, display_name, avatar_url, password_set) VALUES (?, ?, ?, ?, ?, 0)',
+      [username, input.email, input.passwordHash, input.name, input.avatarUrl],
     );
     const userId = result.insertId;
     await connection.execute(
@@ -316,10 +316,17 @@ export async function insertProvider(input: {
   );
 }
 
-export async function touchProviderLogin(providerAccountId: number): Promise<void> {
+export async function touchProviderLogin(providerAccountId: number, avatarUrl?: string | null): Promise<void> {
   await pool.execute(
-    'UPDATE user_providers SET last_login_at = NOW() WHERE id = ?',
-    [providerAccountId],
+    'UPDATE user_providers SET last_login_at = NOW(), avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
+    [avatarUrl ?? null, providerAccountId],
+  );
+}
+
+export async function backfillUserAvatarIfMissing(userId: number, avatarUrl: string): Promise<void> {
+  await pool.execute(
+    "UPDATE users SET avatar_url = ? WHERE id = ? AND (avatar_url IS NULL OR avatar_url = '')",
+    [avatarUrl, userId],
   );
 }
 

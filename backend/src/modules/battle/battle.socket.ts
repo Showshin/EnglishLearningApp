@@ -38,6 +38,7 @@ type BattleSocket = Socket<ClientEvents, ServerEvents, Record<string, never>, So
 
 export interface BattleRepository {
   getPlayerName(userId: number): Promise<string | undefined>;
+  getPlayerProfile?(userId: number): Promise<{ name: string; avatarUrl: string | null; frameVisualKey: string | null } | undefined>;
   getWords(limit: number, levels: string[]): Promise<BattleWord[]>;
   createMatch(playerOneId: number, playerTwoId: number): Promise<number>;
   recordAnswer(matchId: number, userId: number, round: number, answer: string, isCorrect: boolean, responseTimeMs: number, wordId?: number | null): Promise<void>;
@@ -59,6 +60,8 @@ interface Player {
   userId: number;
   socket: BattleSocket;
   name: string;
+  avatarUrl: string | null;
+  frameVisualKey: string | null;
   reconnectTimer: NodeJS.Timeout | null;
 }
 
@@ -93,14 +96,21 @@ interface MatchState {
   revealUntil: number | null;
 }
 
+interface PlayerIdentity {
+  userId: number;
+  name: string;
+  avatarUrl: string | null;
+  frameVisualKey: string | null;
+}
+
 interface MatchFoundPayload {
   matchId: number;
-  opponent: { userId: number; name: string };
+  opponent: PlayerIdentity;
 }
 
 interface GameStartPayload {
   matchId: number;
-  players: Array<{ userId: number; name: string }>;
+  players: PlayerIdentity[];
   totalRounds: number;
   roundDurationMs: number;
 }
@@ -181,7 +191,7 @@ interface BattleFinishReward {
 interface GameResumePayload {
   matchId: number;
   game: GameStartPayload;
-  opponent: { userId: number; name: string };
+  opponent: PlayerIdentity;
   question: GameQuestionPayload | null;
   roundEnd: RoundEndPayload | null;
   scores: Array<{ userId: number; name: string; score: number }>;
@@ -383,15 +393,21 @@ export function attachBattleSocket(
     const question = match.roundEnd || match.status !== 'active'
       ? match.question
       : questionPayload(match, hintStepsElapsed(timing.roundMs, Date.now() - match.roundStartedAt));
+    const toIdentity = ({ userId: id, name, avatarUrl, frameVisualKey }: Player): PlayerIdentity => ({
+      userId: id,
+      name,
+      avatarUrl,
+      frameVisualKey,
+    });
     return {
       matchId: match.id,
       game: {
         matchId: match.id,
-        players: match.players.map(({ userId: id, name }) => ({ userId: id, name })),
+        players: match.players.map(toIdentity),
         totalRounds: match.words.length,
         roundDurationMs: timing.roundMs,
       },
-      opponent: { userId: opponent.userId, name: opponent.name },
+      opponent: toIdentity(opponent),
       question,
       roundEnd: match.roundEnd,
       scores: scoresFor(match),
@@ -751,18 +767,24 @@ export function attachBattleSocket(
       pendingBySocket.delete(player.socket.id);
       matchesBySocket.set(player.socket.id, match);
     }
+    const toIdentity = ({ userId, name, avatarUrl, frameVisualKey }: Player): PlayerIdentity => ({
+      userId,
+      name,
+      avatarUrl,
+      frameVisualKey,
+    });
     for (const player of pair.players) {
       const opponent = pair.players.find((candidate) => candidate.userId !== player.userId);
       if (!opponent) throw new Error('A Word Battle opponent is missing.');
       player.socket.emit('match:found', {
         matchId,
-        opponent: { userId: opponent.userId, name: opponent.name },
+        opponent: toIdentity(opponent),
       });
     }
     for (const player of pair.players) {
       player.socket.emit('game:start', {
         matchId,
-        players: pair.players.map(({ userId, name }) => ({ userId, name })),
+        players: pair.players.map(toIdentity),
         totalRounds: match.words.length,
         roundDurationMs: timing.roundMs,
       });
@@ -824,7 +846,10 @@ export function attachBattleSocket(
 
     joiningUsers.add(userId);
     try {
-      const name = await battleRepository.getPlayerName(userId);
+      const profile = battleRepository.getPlayerProfile
+        ? await battleRepository.getPlayerProfile(userId)
+        : (() => undefined)();
+      const name = profile?.name ?? await battleRepository.getPlayerName(userId);
       if (!name) {
         emitError(socket, 'USER_NOT_FOUND', 'Your account could not be found.');
         return;
@@ -835,7 +860,14 @@ export function attachBattleSocket(
         emitError(socket, 'ALREADY_QUEUED', 'You are already waiting for or playing a match.');
         return;
       }
-      const player: Player = { userId, socket, name, reconnectTimer: null };
+      const player: Player = {
+        userId,
+        socket,
+        name,
+        avatarUrl: profile?.avatarUrl ?? null,
+        frameVisualKey: profile?.frameVisualKey ?? null,
+        reconnectTimer: null,
+      };
       const opponent = takeWaitingOpponent(userId);
       if (!opponent) {
         enqueuePlayer(player);
