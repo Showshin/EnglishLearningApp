@@ -4,7 +4,7 @@ import { LoginForm } from './LoginForm'
 import { RegisterForm } from './RegisterForm'
 import { useAuth } from '../../context/AuthContext'
 import { getProvidersApi, SocialAuthError, type ProviderConfig } from '../../services/authService'
-import { loadScript } from '../../utils/socialSdk'
+import { loadFacebookSdk, loadScript } from '../../utils/socialSdk'
 
 export type AuthMode = 'login' | 'register'
 
@@ -139,24 +139,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, providers, finishSocial])
 
+  useEffect(() => {
+    if (!isOpen || !providers?.facebook || !providers.facebookAppId) return
+    void loadFacebookSdk(providers.facebookAppId).catch(() => {
+      /* Surface error only when the user actually clicks the Facebook button. */
+    })
+  }, [isOpen, providers])
+
   function handleFacebook() {
     if (!providers?.facebook || !providers.facebookAppId) {
       setSocialError('Chưa cấu hình Facebook App ID ở backend.')
       return
     }
     setSocialError(null)
-    loadScript('https://connect.facebook.net/vi_VN/sdk.js')
-      .then(() => {
-        if (!window.FB) throw new Error('Không tải được Facebook SDK.')
-        window.FB.init({ appId: providers.facebookAppId, cookie: true, xfbml: false, version: 'v19.0' })
-        window.FB.login(
-          (response) => {
-            const token = response.authResponse?.accessToken
-            if (token) void finishSocial('facebook', token)
-          },
-          { scope: 'email,public_profile' },
-        )
-      })
+    const runLogin = () => {
+      window.FB?.login(
+        (response) => {
+          const token = response.authResponse?.accessToken
+          if (token) void finishSocial('facebook', token)
+        },
+        { scope: 'email,public_profile' },
+      )
+    }
+    if (window.FB) {
+      void loadFacebookSdk(providers.facebookAppId).then(runLogin)
+      return
+    }
+    loadFacebookSdk(providers.facebookAppId)
+      .then(runLogin)
       .catch((error: unknown) => {
         setSocialError(error instanceof Error ? error.message : 'Đăng nhập Facebook thất bại.')
       })

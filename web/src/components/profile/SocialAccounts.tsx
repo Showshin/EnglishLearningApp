@@ -11,7 +11,7 @@ import {
   type ProviderConfig,
 } from '../../services/authService'
 import type { LinkedProvider, SocialProvider } from '../../types/auth'
-import { loadScript } from '../../utils/socialSdk'
+import { loadFacebookSdk, loadScript } from '../../utils/socialSdk'
 
 const NO_PROVIDERS: ProviderConfig = { google: false, facebook: false, googleClientId: '', facebookAppId: '' }
 
@@ -112,24 +112,34 @@ export function SocialAccounts() {
     return () => { cancelled = true }
   }, [config.google, config.googleClientId, googleLinked, t.saveFailed])
 
+  useEffect(() => {
+    if (!config.facebook || !config.facebookAppId) return
+    void loadFacebookSdk(config.facebookAppId).catch(() => {
+      /* Surface error only when the user clicks Facebook Link. */
+    })
+  }, [config.facebook, config.facebookAppId])
+
   function handleFacebook() {
     if (!config.facebook || !config.facebookAppId) {
       setNote({ kind: 'error', text: t.socialNotConfigured })
       return
     }
     setNote(null)
-    loadScript('https://connect.facebook.net/vi_VN/sdk.js')
-      .then(() => {
-        if (!window.FB) throw new Error('Không tải được Facebook SDK.')
-        window.FB.init({ appId: config.facebookAppId, cookie: true, xfbml: false, version: 'v19.0' })
-        window.FB.login(
-          (response) => {
-            const providerToken = response.authResponse?.accessToken
-            if (providerToken) linkRef.current('facebook', providerToken)
-          },
-          { scope: 'email,public_profile' },
-        )
-      })
+    const runLogin = () => {
+      window.FB?.login(
+        (response) => {
+          const providerToken = response.authResponse?.accessToken
+          if (providerToken) linkRef.current('facebook', providerToken)
+        },
+        { scope: 'email,public_profile' },
+      )
+    }
+    if (window.FB) {
+      void loadFacebookSdk(config.facebookAppId).then(runLogin)
+      return
+    }
+    loadFacebookSdk(config.facebookAppId)
+      .then(runLogin)
       .catch((error: unknown) => {
         setNote({ kind: 'error', text: error instanceof Error ? error.message : t.saveFailed })
       })
