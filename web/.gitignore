@@ -41,3 +41,6 @@ repomix-output.xml
 skills-lock.json
 skills/
 *.skill
+
+.vercel
+.env*

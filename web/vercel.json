@@ -10,6 +10,14 @@
       "destination": "http://sg-sgp11.altare.global:25197/media/:path*"
     },
     {
+      "source": "/socket.io",
+      "destination": "http://sg-sgp11.altare.global:25197/socket.io/"
+    },
+    {
+      "source": "/socket.io/",
+      "destination": "http://sg-sgp11.altare.global:25197/socket.io/"
+    },
+    {
       "source": "/socket.io/:path*",
       "destination": "http://sg-sgp11.altare.global:25197/socket.io/:path*"
     },
