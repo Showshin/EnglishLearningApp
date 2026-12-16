@@ -747,6 +747,11 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
   }
 
   function handleLogout() {
+    try {
+      sessionStorage.removeItem(TAB_STORAGE_KEY)
+    } catch {
+      /* storage can be unavailable in private mode */
+    }
     logout()
     navigate('/', { landing: true })
   }
