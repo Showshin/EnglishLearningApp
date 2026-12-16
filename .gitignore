@@ -34,3 +34,5 @@ impeccable-windows-*.exe
 
 # File tạm / patch cục bộ
 backend/.yt-dlp-tmp/
+
+.vercel/
