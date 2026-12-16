@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:3000'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -26,17 +27,29 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: apiTarget,
         changeOrigin: true,
+      configure: (proxy) => {
+        proxy.on('proxyReq', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+        proxy.on('proxyReqWs', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+      },
       },
       '/media': {
-        target: 'http://localhost:3000',
+        target: apiTarget,
         changeOrigin: true,
+      configure: (proxy) => {
+        proxy.on('proxyReq', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+        proxy.on('proxyReqWs', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+      },
       },
       '/socket.io': {
-        target: 'http://localhost:3000',
+        target: apiTarget,
         changeOrigin: true,
         ws: true,
+      configure: (proxy) => {
+        proxy.on('proxyReq', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+        proxy.on('proxyReqWs', (proxyReq) => proxyReq.setHeader('origin', apiTarget))
+      },
       },
     },
   },

@@ -33,4 +33,4 @@ export function createLocalAvatarStore(directory: string) {
   };
 }
 
-export const localAvatarStore = createLocalAvatarStore(resolve(process.cwd(), 'public', 'avatars'));
+export const localAvatarStore = createLocalAvatarStore(resolve(__dirname, '..', '..', 'public', 'avatars'));

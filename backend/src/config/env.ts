@@ -1,6 +1,8 @@
+import { resolve } from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config();
+dotenv.config({ path: resolve(__dirname, '..', '..', '.env') });
 
 function getPort(value: string | undefined, fallback: number): number {
   if (!value) return fallback;
@@ -21,6 +23,7 @@ export const env = {
   dbUser: process.env.DB_USER || '',
   dbPassword: process.env.DB_PASSWORD || '',
   dbName: process.env.DB_NAME || 'english_learning',
+  dbSsl: (process.env.DB_SSL ?? 'false').toLowerCase() === 'true',
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   // Token Harbor is the primary generative provider (OpenAI-compatible gateway).
@@ -87,4 +90,5 @@ export const env = {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  webDistDir: (process.env.WEB_DIST_DIR || '').trim() || resolve(__dirname, '..', '..', '..', 'web', 'dist'),
 };

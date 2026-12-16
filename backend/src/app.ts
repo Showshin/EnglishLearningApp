@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env';
@@ -22,29 +24,44 @@ import { remindersRouter } from './modules/reminders/reminders.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { healthRouter } from './routes/health';
 
+function isSameOrigin(origin: string, hostHeader: string | string[] | undefined): boolean {
+	const rawHost = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader;
+	const host = rawHost?.split(',')[0]?.trim().toLowerCase();
+	if (!host) return false;
+	try {
+		return new URL(origin).host.toLowerCase() === host;
+	} catch {
+		return false;
+	}
+}
+
 export const app = express();
+app.set('trust proxy', 1);
 
 app.use(requestId);
 app.use(securityHeaders);
 app.use(requestLogger);
 
-app.use(cors({
-	origin: (origin, callback) => {
-		if (
-			!origin ||
-			env.corsOrigins.includes(origin) ||
-			process.env.NODE_ENV !== 'production'
-		) {
-			callback(null, true);
-		} else {
-			callback(new Error('Origin not allowed.'));
-		}
-	},
-	allowedHeaders: ['Content-Type', 'Authorization'],
-	methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+app.use(cors((req, callback) => {
+	const origin = req.headers.origin;
+	const hostHeader = req.headers['x-forwarded-host'] ?? req.headers.host;
+	if (
+		!origin ||
+		env.corsOrigins.includes(origin) ||
+		isSameOrigin(origin, hostHeader) ||
+		process.env.NODE_ENV !== 'production'
+	) {
+		callback(null, {
+			origin: true,
+			allowedHeaders: ['Content-Type', 'Authorization'],
+			methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+		});
+	} else {
+		callback(new Error('Origin not allowed.'));
+	}
 }));
 app.use(express.json({ limit: '1mb' }));
-app.use('/media', express.static('public'));
+app.use('/media', express.static(resolve(__dirname, '..', 'public')));
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/ranking', rankingRouter);
@@ -61,5 +78,25 @@ app.use('/api', analyticsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api', stageTestsRouter);
 app.use('/api', learningRouter);
+
+const webIndexHtml = resolve(env.webDistDir, 'index.html');
+if (existsSync(webIndexHtml)) {
+	app.use(
+		'/assets',
+		express.static(resolve(env.webDistDir, 'assets'), {
+			maxAge: '1y',
+			immutable: true,
+		}),
+	);
+	app.use(express.static(env.webDistDir));
+	app.get(/^(?!\/(?:api|media|socket\.io)(?:\/|$)).*/, (req, res, next) => {
+		if (extname(req.path) !== '' || !req.accepts('html')) {
+			next();
+			return;
+		}
+		res.sendFile(webIndexHtml);
+	});
+}
+
 app.use(notFoundHandler);
 app.use(errorHandler);

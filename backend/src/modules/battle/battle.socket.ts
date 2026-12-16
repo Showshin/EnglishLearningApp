@@ -290,15 +290,23 @@ export function attachBattleSocket(
   timing: BattleTiming = { roundMs: BATTLE_ROUND_MS, revealMs: BATTLE_REVEAL_MS },
 ): Server<ClientEvents, ServerEvents, Record<string, never>, SocketData> {
   const io = new Server<ClientEvents, ServerEvents, Record<string, never>, SocketData>(httpServer, {
-    cors: {
-      origin: (origin, callback) => {
-        if (!origin || env.corsOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
-          callback(null, true);
-        } else {
-          callback(new Error('Origin not allowed.'));
+    cors: (req, callback) => {
+      const origin = req.headers.origin;
+      const rawHost = req.headers['x-forwarded-host'] ?? req.headers.host;
+      const host = (Array.isArray(rawHost) ? rawHost[0] : rawHost)?.split(',')[0]?.trim().toLowerCase();
+      let sameOrigin = false;
+      if (origin && host) {
+        try {
+          sameOrigin = new URL(origin).host.toLowerCase() === host;
+        } catch {
+          sameOrigin = false;
         }
-      },
-      methods: ['GET', 'POST'],
+      }
+      if (!origin || env.corsOrigins.includes(origin) || sameOrigin || process.env.NODE_ENV !== 'production') {
+        callback(null, { origin: true, methods: ['GET', 'POST'] });
+      } else {
+        callback(new Error('Origin not allowed.'), { origin: false });
+      }
     },
   });
 
