@@ -579,6 +579,129 @@ async function fetchRawSource(videoId: string): Promise<RawYouTubeSource> {
   throw lastError;
 }
 
+interface InnertubeCaptionTrack {
+  baseUrl?: string;
+  languageCode?: string;
+  kind?: string;
+}
+
+async function fetchRawSourceViaInnertube(videoId: string): Promise<RawYouTubeSource> {
+  const watchRes = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!watchRes.ok) throw new Error(`YouTube watch page HTTP ${watchRes.status}`);
+  const html = await watchRes.text();
+  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
+  if (!apiKey) throw new Error('YouTube Innertube API key not found');
+
+  const playerRes = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}&prettyPrint=false`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip',
+    },
+    body: JSON.stringify({
+      context: {
+        client: {
+          clientName: 'ANDROID',
+          clientVersion: '20.10.38',
+          androidSdkVersion: 34,
+          hl: 'en',
+          gl: 'US',
+        },
+      },
+      videoId,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!playerRes.ok) throw new Error(`YouTube player API HTTP ${playerRes.status}`);
+  const player = await playerRes.json() as Record<string, unknown>;
+
+  const playability = isRecord(player.playabilityStatus) ? player.playabilityStatus : {};
+  const playStatus = typeof playability.status === 'string' ? playability.status : '';
+  if (playStatus && playStatus !== 'OK') {
+    const reason = typeof playability.reason === 'string' ? playability.reason : playStatus;
+    throw new Error(reason);
+  }
+
+  const details = isRecord(player.videoDetails) ? player.videoDetails : {};
+  const micro = isRecord(player.microformat) && isRecord(player.microformat.playerMicroformatRenderer)
+    ? player.microformat.playerMicroformatRenderer
+    : {};
+  const captionsObj = isRecord(player.captions) && isRecord(player.captions.playerCaptionsTracklistRenderer)
+    ? player.captions.playerCaptionsTracklistRenderer
+    : {};
+  const tracks = Array.isArray(captionsObj.captionTracks)
+    ? (captionsObj.captionTracks.filter(isRecord) as InnertubeCaptionTrack[])
+    : [];
+
+  const subtitles: Record<string, unknown[]> = {};
+  const automaticCaptions: Record<string, unknown[]> = {};
+  for (const track of tracks) {
+    const lang = typeof track.languageCode === 'string' ? track.languageCode : '';
+    if (!lang) continue;
+    if (track.kind === 'asr') {
+      automaticCaptions[lang] = [{ ext: 'json3', url: track.baseUrl }];
+    } else {
+      subtitles[lang] = [{ ext: 'json3', url: track.baseUrl }];
+    }
+  }
+
+  const englishTracks = [
+    ...tracks
+      .filter((t) => t.kind !== 'asr' && typeof t.languageCode === 'string' && isEnglishCaption(t.languageCode))
+      .sort((a, b) => englishRank(a.languageCode!) - englishRank(b.languageCode!)),
+    ...tracks
+      .filter((t) => t.kind === 'asr' && typeof t.languageCode === 'string' && isEnglishCaption(t.languageCode))
+      .sort((a, b) => englishRank(a.languageCode!) - englishRank(b.languageCode!)),
+  ];
+
+  let rawCues: CaptionCue[] = [];
+  for (const track of englishTracks) {
+    if (!track.baseUrl) continue;
+    try {
+      const capUrl = new URL(track.baseUrl);
+      capUrl.searchParams.set('fmt', 'json3');
+      const capRes = await fetch(capUrl.toString(), { signal: AbortSignal.timeout(15_000) });
+      if (!capRes.ok) continue;
+      const capJson = await capRes.json() as unknown;
+      const cues = normalizeCues(parseJson3Cues(capJson));
+      if (cues.length > 0) {
+        rawCues = cues;
+        break;
+      }
+    } catch {
+      /* try next English caption track */
+    }
+  }
+
+  const thumbs = isRecord(details.thumbnail) && Array.isArray(details.thumbnail.thumbnails)
+    ? details.thumbnail.thumbnails
+    : [];
+  const category = typeof micro.category === 'string' ? [micro.category] : [];
+  const isLiveNow = details.isLive === true;
+
+  const metadata: Record<string, unknown> = {
+    id: videoId,
+    title: typeof details.title === 'string' ? details.title : 'YouTube video',
+    description: typeof details.shortDescription === 'string' ? details.shortDescription : '',
+    channel: typeof details.author === 'string' ? details.author : '',
+    duration: Number(details.lengthSeconds),
+    is_live: isLiveNow,
+    live_status: isLiveNow ? 'is_live' : 'not_live',
+    categories: category,
+    thumbnails: thumbs,
+    subtitles,
+    automatic_captions: automaticCaptions,
+  };
+
+  return { payload: metadata, rawCues };
+}
+
 export async function fetchYouTubeImportSource(
   videoId: string,
   options: YouTubeFetchOptions = {},
@@ -587,8 +710,12 @@ export async function fetchYouTubeImportSource(
   let rawCues: CaptionCue[];
   try {
     ({ payload, rawCues } = await fetchRawSource(videoId));
-  } catch (error) {
-    throw mapYtDlpError(error);
+  } catch (ytDlpError) {
+    try {
+      ({ payload, rawCues } = await fetchRawSourceViaInnertube(videoId));
+    } catch (innertubeError) {
+      throw mapYtDlpError(innertubeError || ytDlpError);
+    }
   }
   return buildImportSource(payload, rawCues, videoId, options);
 }
