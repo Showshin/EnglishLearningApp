@@ -585,6 +585,48 @@ interface InnertubeCaptionTrack {
   kind?: string;
 }
 
+function extractBalancedJson(src: string, marker: string): Record<string, unknown> | null {
+  const idx = src.indexOf(marker);
+  if (idx === -1) return null;
+  const start = src.indexOf('{', idx + marker.length);
+  if (start === -1) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < src.length; i += 1) {
+    const ch = src[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') {
+      inStr = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(src.slice(start, i + 1)) as unknown;
+          return isRecord(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function extractPlayerTracks(player: Record<string, unknown>): InnertubeCaptionTrack[] {
+  const captionsObj = isRecord(player.captions) && isRecord(player.captions.playerCaptionsTracklistRenderer)
+    ? player.captions.playerCaptionsTracklistRenderer
+    : {};
+  return Array.isArray(captionsObj.captionTracks)
+    ? (captionsObj.captionTracks.filter(isRecord) as InnertubeCaptionTrack[])
+    : [];
+}
+
 async function fetchRawSourceViaInnertube(videoId: string): Promise<RawYouTubeSource> {
   const watchRes = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`, {
     headers: {
@@ -596,48 +638,80 @@ async function fetchRawSourceViaInnertube(videoId: string): Promise<RawYouTubeSo
   if (!watchRes.ok) throw new Error(`YouTube watch page HTTP ${watchRes.status}`);
   const html = await watchRes.text();
   const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
-  if (!apiKey) throw new Error('YouTube Innertube API key not found');
 
-  const playerRes = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}&prettyPrint=false`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip',
-    },
-    body: JSON.stringify({
-      context: {
-        client: {
-          clientName: 'ANDROID',
-          clientVersion: '20.10.38',
-          androidSdkVersion: 34,
-          hl: 'en',
-          gl: 'US',
+  const candidates: Array<{ name: string; player: Record<string, unknown> }> = [];
+  const htmlPlayer = extractBalancedJson(html, 'var ytInitialPlayerResponse =')
+    ?? extractBalancedJson(html, 'ytInitialPlayerResponse =');
+  if (htmlPlayer) candidates.push({ name: 'WATCH_HTML', player: htmlPlayer });
+
+  const hasUsableCaptions = (p: Record<string, unknown>) =>
+    isRecord(p.videoDetails)
+    && Number(p.videoDetails.lengthSeconds) > 0
+    && extractPlayerTracks(p).some((t) => typeof t.baseUrl === 'string');
+
+  if (apiKey && !candidates.some((c) => hasUsableCaptions(c.player))) {
+    const clientConfigs: Array<{ name: string; ua: string; context: Record<string, unknown> }> = [
+      {
+        name: 'IOS',
+        ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+        context: { client: { clientName: 'IOS', clientVersion: '20.10.4', deviceModel: 'iPhone16,2', hl: 'en', gl: 'US' } },
+      },
+      {
+        name: 'ANDROID',
+        ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip',
+        context: { client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, hl: 'en', gl: 'US' } },
+      },
+      {
+        name: 'WEB_EMBEDDED',
+        ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        context: {
+          client: { clientName: 'WEB_EMBEDDED_PLAYER', clientVersion: '1.20250101.01.00', hl: 'en', gl: 'US' },
+          thirdParty: { embedUrl: 'https://www.youtube.com/' },
         },
       },
-      videoId,
-    }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!playerRes.ok) throw new Error(`YouTube player API HTTP ${playerRes.status}`);
-  const player = await playerRes.json() as Record<string, unknown>;
+    ];
+
+    for (const cfg of clientConfigs) {
+      try {
+        const playerRes = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(apiKey)}&prettyPrint=false`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'User-Agent': cfg.ua },
+          body: JSON.stringify({ context: cfg.context, videoId }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!playerRes.ok) continue;
+        const parsed = await playerRes.json() as unknown;
+        if (isRecord(parsed)) {
+          candidates.push({ name: cfg.name, player: parsed });
+          if (hasUsableCaptions(parsed)) break;
+        }
+      } catch {
+        /* try next Innertube client */
+      }
+    }
+  }
+
+  const chosen = candidates.find((c) => hasUsableCaptions(c.player))
+    ?? candidates.find((c) => isRecord(c.player.videoDetails) && Number(c.player.videoDetails.lengthSeconds) > 0)
+    ?? candidates[0];
+
+  if (!chosen) throw new Error('YouTube returned no player response');
+  const player = chosen.player;
+  const details = isRecord(player.videoDetails) ? player.videoDetails : {};
+  const tracks = extractPlayerTracks(player);
 
   const playability = isRecord(player.playabilityStatus) ? player.playabilityStatus : {};
   const playStatus = typeof playability.status === 'string' ? playability.status : '';
-  if (playStatus && playStatus !== 'OK') {
+  const hasMetadata = typeof details.title === 'string' && Number(details.lengthSeconds) > 0;
+  if (playStatus && playStatus !== 'OK' && (!hasMetadata || tracks.length === 0)) {
     const reason = typeof playability.reason === 'string' ? playability.reason : playStatus;
+    console.warn(`YouTube Innertube (${chosen.name}) playability=${playStatus}: ${reason}`);
     throw new Error(reason);
   }
 
-  const details = isRecord(player.videoDetails) ? player.videoDetails : {};
   const micro = isRecord(player.microformat) && isRecord(player.microformat.playerMicroformatRenderer)
     ? player.microformat.playerMicroformatRenderer
     : {};
-  const captionsObj = isRecord(player.captions) && isRecord(player.captions.playerCaptionsTracklistRenderer)
-    ? player.captions.playerCaptionsTracklistRenderer
-    : {};
-  const tracks = Array.isArray(captionsObj.captionTracks)
-    ? (captionsObj.captionTracks.filter(isRecord) as InnertubeCaptionTrack[])
-    : [];
 
   const subtitles: Record<string, unknown[]> = {};
   const automaticCaptions: Record<string, unknown[]> = {};
@@ -666,7 +740,13 @@ async function fetchRawSourceViaInnertube(videoId: string): Promise<RawYouTubeSo
     try {
       const capUrl = new URL(track.baseUrl);
       capUrl.searchParams.set('fmt', 'json3');
-      const capRes = await fetch(capUrl.toString(), { signal: AbortSignal.timeout(15_000) });
+      const capRes = await fetch(capUrl.toString(), {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
       if (!capRes.ok) continue;
       const capJson = await capRes.json() as unknown;
       const cues = normalizeCues(parseJson3Cues(capJson));
