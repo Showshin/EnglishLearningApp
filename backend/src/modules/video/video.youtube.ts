@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import youtubeDl from 'youtube-dl-exec';
+import { env } from '../../config/env';
 import { HttpError } from '../../middleware/error-handler';
 
 export const MAX_IMPORT_DURATION_SECONDS = 300;
@@ -782,6 +783,102 @@ async function fetchRawSourceViaInnertube(videoId: string): Promise<RawYouTubeSo
   return { payload: metadata, rawCues };
 }
 
+async function fetchRawSourceViaGemini(videoId: string): Promise<RawYouTubeSource> {
+  const apiKey = env.aiApiKey.trim();
+  if (!apiKey) throw new Error('AI_API_KEY is not configured for Gemini YouTube fallback');
+
+  const ytUrl = canonicalYouTubeUrl(videoId);
+  const oembedRes = await fetch(
+    `https://www.youtube.com/oembed?url=${encodeURIComponent(ytUrl)}&format=json`,
+    { signal: AbortSignal.timeout(10_000) },
+  );
+  if (oembedRes.status === 401 || oembedRes.status === 403) {
+    throw new Error('This video is private or unavailable');
+  }
+  if (oembedRes.status === 404) {
+    throw new Error('Video unavailable or does not exist');
+  }
+  const oembed = oembedRes.ok ? (await oembedRes.json() as Record<string, unknown>) : {};
+
+  const model = 'gemini-3.5-flash-lite';
+  const geminiRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { fileData: { fileUri: ytUrl } },
+            {
+              text: 'Listen to the spoken English in this YouTube video and transcribe it into timed caption cues. Return ONLY valid JSON with shape: {"durationSeconds": <integer total video duration in seconds>, "hasEnglishSpeech": <boolean>, "cues": [{"startMs": <integer milliseconds>, "endMs": <integer milliseconds>, "text": "<exact spoken English sentence>"}]}. Keep timestamps accurate and strictly increasing. If there is no spoken English, return {"durationSeconds": <int>, "hasEnglishSpeech": false, "cues": []}.',
+            },
+          ],
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+          mediaResolution: 'MEDIA_RESOLUTION_LOW',
+        },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
+  if (!geminiRes.ok) {
+    const errText = await geminiRes.text().catch(() => '');
+    throw new Error(`Gemini YouTube transcription HTTP ${geminiRes.status}: ${errText.slice(0, 200)}`);
+  }
+
+  const body = await geminiRes.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const rawText = body.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  const parsed = JSON.parse(rawText) as {
+    durationSeconds?: unknown;
+    hasEnglishSpeech?: unknown;
+    cues?: Array<{ startMs?: unknown; endMs?: unknown; text?: unknown }>;
+  };
+
+  const parsedCues: CaptionCue[] = [];
+  if (Array.isArray(parsed.cues)) {
+    for (const item of parsed.cues) {
+      const startMs = Math.round(Number(item?.startMs));
+      const endMs = Math.round(Number(item?.endMs));
+      const text = typeof item?.text === 'string' ? item.text.replace(/\s+/g, ' ').trim() : '';
+      if (Number.isFinite(startMs) && startMs >= 0 && Number.isFinite(endMs) && endMs > startMs && text) {
+        parsedCues.push({ startMs, endMs, text });
+      }
+    }
+  }
+  const rawCues = normalizeCues(parsedCues);
+  const lastEndSec = rawCues.length > 0 ? Math.ceil(rawCues[rawCues.length - 1].endMs / 1000) : 0;
+  const reportedDuration = Math.round(Number(parsed.durationSeconds));
+  const duration = Number.isFinite(reportedDuration) && reportedDuration > 0
+    ? reportedDuration
+    : lastEndSec;
+
+  const metadata: Record<string, unknown> = {
+    id: videoId,
+    title: typeof oembed.title === 'string' ? oembed.title : 'YouTube video',
+    description: '',
+    channel: typeof oembed.author_name === 'string' ? oembed.author_name : '',
+    duration,
+    is_live: false,
+    live_status: 'not_live',
+    categories: [],
+    thumbnail: typeof oembed.thumbnail_url === 'string'
+      ? oembed.thumbnail_url
+      : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    subtitles: rawCues.length > 0 ? { en: [{ ext: 'json3' }] } : {},
+    automatic_captions: {},
+  };
+
+  return { payload: metadata, rawCues };
+}
+
 export async function fetchYouTubeImportSource(
   videoId: string,
   options: YouTubeFetchOptions = {},
@@ -794,7 +891,11 @@ export async function fetchYouTubeImportSource(
     try {
       ({ payload, rawCues } = await fetchRawSourceViaInnertube(videoId));
     } catch (innertubeError) {
-      throw mapYtDlpError(innertubeError || ytDlpError);
+      try {
+        ({ payload, rawCues } = await fetchRawSourceViaGemini(videoId));
+      } catch (geminiError) {
+        throw mapYtDlpError(geminiError || innertubeError || ytDlpError);
+      }
     }
   }
   return buildImportSource(payload, rawCues, videoId, options);
