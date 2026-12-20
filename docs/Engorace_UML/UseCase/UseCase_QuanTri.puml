@@ -29,23 +29,23 @@ actor "Quản trị viên" as q
 actor "YouTube" as yt <<service>>
 
 rectangle "Engorace" {
-  usecase "UC24\nQuản lý nội dung lộ trình" as UC24
-  usecase "UC25\nDuyệt và xuất bản video chung" as UC25
-  usecase "UC26\nQuản lý danh mục vật phẩm" as UC26
-  usecase "UC27\nQuản lý từ vựng Đấu trường" as UC27
-  usecase "UC28\nTra cứu và cập nhật tài khoản" as UC28
-  usecase "UC29\nXem thống kê vận hành" as UC29
-  usecase "UC31\nQuản lý kho vật phẩm\nngười học" as UC31
-  usecase "UC33\nQuản trị đầu vào & Mô hình\nAI (BKT / HLR)" as UC33
+  usecase "UC22\nQuản lý nội dung lộ trình" as UC22
+  usecase "UC23\nDuyệt và xuất bản video chung" as UC23
+  usecase "UC24\nQuản lý danh mục vật phẩm" as UC24
+  usecase "UC25\nQuản lý từ vựng Đấu trường" as UC25
+  usecase "UC26\nTra cứu và cập nhật tài khoản" as UC26
+  usecase "UC27\nXem thống kê vận hành" as UC27
+  usecase "UC29\nQuản lý kho vật phẩm\nngười học" as UC29
+  usecase "UC31\nQuản trị đầu vào & Mô hình\nAI (BKT / HLR)" as UC31
 }
 
+q -- UC22
+q -- UC23
 q -- UC24
 q -- UC25
 q -- UC26
 q -- UC27
-q -- UC28
 q -- UC29
 q -- UC31
-q -- UC33
-UC25 -- yt
+UC23 -- yt
 @enduml

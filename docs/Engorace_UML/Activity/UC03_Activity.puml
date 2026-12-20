@@ -23,16 +23,27 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC03  Kết thúc phiên đăng nhập
+UC03  Cập nhật hồ sơ và bảo mật tài khoản
 end title
 
-|Người dùng|
+|Người học|
 |Hệ thống|
-|Người dùng|
+|Người học|
 start
-:Chọn Đăng xuất;
+:Mở phần tài khoản trong Hồ sơ;
+if (Chọn cập nhật hồ sơ?) then ([Hồ sơ])
+  :Sửa thông tin hoặc chọn ảnh rồi\nlưu;
+else ([Bảo mật])
+  |Người học|
+  :Gửi yêu cầu đổi mật khẩu, liên\nkết hoặc gỡ phương thức;
+endif
 |Hệ thống|
-:Kết thúc phiên trên thiết bị;
-:Hiển thị giao diện dành cho\nngười chưa đăng nhập;
+:Kiểm tra yêu cầu cập nhật;
+if (Yêu cầu được chấp nhận?) then ([Có])
+  :Lưu và hiển thị kết quả;
+else ([Không])
+  |Hệ thống|
+  :Báo lý do và giữ thông tin đã\nlưu;
+endif
 stop
 @enduml

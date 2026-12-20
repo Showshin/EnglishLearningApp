@@ -23,36 +23,24 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC22  Mua và trang bị vật phẩm trong Gara
+UC22 — Quản lý nội dung lộ trình
 end title
 
-|Người học|
+|Quản trị viên|
 |Hệ thống|
-|Người học|
+|Quản trị viên|
 start
-:Mở Gara;
+:Mở mục Nội dung học (/admin/content);
 |Hệ thống|
-:Hiển thị vật phẩm, số dư và
-điều kiện mở khóa;
-|Người học|
-:Chọn Mua vật phẩm hoặc
-Trang bị / Gỡ vật phẩm đã sở hữu;
+:Hiển thị các chủ đề, bài học\nvà câu hỏi trong chủ đề;
+|Quản trị viên|
+:Chọn mục và gửi thao tác sửa,\nthêm, xóa hoặc sắp xếp câu hỏi;
 |Hệ thống|
-if (Thao tác được chọn?) then ([Mua])
-  :Kiểm tra điều kiện, số dư và
-quyền sở hữu;
-  if (Có thể mua?) then ([Có])
-    :Trừ Race Coin, cấp vật phẩm
-hoặc hiệu ứng;
-    :Cập nhật số dư và trạng thái
-trong Gara;
-  else ([Không])
-    :Hiển thị lý do và giữ nguyên
-số dư;
-  endif
-else ([Trang bị hoặc gỡ])
-  :Kiểm tra và cập nhật vị trí
-trang bị;
+:Kiểm tra dữ liệu, nhãn topic/skill\nvà quy tắc các dạng câu hỏi;
+if (Thay đổi hợp lệ?) then ([Có])
+  :Lưu thay đổi vào MariaDB\nvà làm mới cây nội dung;
+else ([Không])
+  :Báo lỗi chi tiết và giữ nguyên\ndữ liệu đã lưu;
 endif
 stop
 @enduml

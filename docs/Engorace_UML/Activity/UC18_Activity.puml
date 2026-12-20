@@ -23,24 +23,28 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC18  Xem hồ sơ và thành tích cá nhân
+UC18  Luyện thử video công khai
 end title
 
-|Người học|
+|Khách|
 |Hệ thống|
-|Người học|
+|Khách|
 start
-:Mở Hồ sơ;
+:Mở phần luyện thử trên trang\ngiới thiệu;
 |Hệ thống|
-:Tập hợp thông tin, tiến độ, ví\nvà huy hiệu;
-:Hiển thị thông tin và thành\ntích cá nhân;
-if (Có huy hiệu?) then ([Có])
-  :Hiển thị các huy hiệu đã đạt;
+:Tải video mẫu và các đoạn luyện\nthử;
+if (Mở được video mẫu?) then ([Có])
+  while (Còn đoạn muốn luyện thử?) is ([Có])
+    |Khách|
+    :Nghe rồi gõ lại đoạn mẫu;
+    |Hệ thống|
+    :Hiển thị kết quả đối chiếu;
+  endwhile ([Không])
+  |Hệ thống|
+  :Mời đăng ký khi hết phần luyện\nthử;
 else ([Không])
   |Hệ thống|
-  :Hiển thị trạng thái chưa có huy\nhiệu;
+  :Báo video chưa khả dụng hoặc\ncho thử tải lại;
 endif
-|Người học|
-:Xem mục quan tâm;
 stop
 @enduml

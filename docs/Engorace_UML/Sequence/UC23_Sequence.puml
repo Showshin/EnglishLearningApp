@@ -20,53 +20,65 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC23 — Sơ đồ tuần tự Đặt và quản lý nhắc học
+title UC23 — Sơ đồ tuần tự Duyệt và xuất bản video chung
 
-actor "Người học" as a
-boundary "VoiceOrb" as ui
-control "buddy.service" as b
-control "reminders.service" as rem
-database "Kho nhắc học\n(reminders.repository)" as r
-a -> ui: Yêu cầu nhắc học
-ref over a, ui : UC14 Hỏi đáp với Bác Turbo
-alt Cần làm rõ thời điểm
-  ui -->> a: Hỏi lại thời điểm nhắc
-else Có đề xuất lời nhắc
-  ui -->> a: Hiển thị đề xuất và nút xác nhận
-  opt Người học xác nhận
-    a -> ui: Xác nhận lời nhắc
-    ui -> b: POST /buddy/reminder-suggestion
-    activate b
-    b -> rem: Tạo lời nhắc đã xác nhận
-    activate rem
-    rem -> r: Lưu lời nhắc cá nhân
-    activate r
-    r -->> rem: Kết quả lưu
-    deactivate r
-    rem -->> b: Lời nhắc hoặc lỗi
-    deactivate rem
-    b -->> ui: Kết quả
-    deactivate b
-    ui -->> a: Cập nhật danh sách hoặc báo lỗi
+actor "Quản trị viên" as a
+boundary "Màn quản lý video" as ui
+control "admin.controller" as c
+control "admin.service" as s
+database "Kho dữ liệu quản trị\n(admin.repository)" as r
+actor "YouTube" as yt
+a -> ui: Mở trang quản lý video
+alt Nhập và xuất bản video mới
+  a -> ui: Gửi liên kết YouTube
+  ui -> c: POST /admin/videos
+  c -> s: importSharedVideo(yêu cầu)
+  s -> yt: Lấy thông tin và phụ đề nếu liên\nkết hợp lệ
+  yt -->> s: Nguồn phụ đề hoặc lỗi
+  alt Nguồn hợp lệ và chưa nhập
+    s -> r: Lưu bản nháp và các đoạn phụ đề
+    r -->> s: Bản nháp
+    s -->> c: Video nháp
+    c -->> ui: Kết quả nhập
+    a -> ui: Mở bản nháp để duyệt
+    ui -> c: GET /admin/videos/{id}/segments
+    c -> s: listSharedVideoSegments(videoId)
+    s -->> c: Các đoạn đang lưu
+    c -->> ui: Các đoạn để duyệt
+    opt Quản trị viên chỉnh phụ đề
+      a -> ui: Chỉnh đoạn và chọn Lưu
+      ui -> c: PUT /admin/videos/{id}/segments
+      c -> s: replaceSharedVideoSegments(videoId,\nđoạn)
+      s -> r: Lưu bộ đoạn nếu hợp lệ
+      r -->> s: Kết quả ghi
+      s -->> c: Kết quả xử lý đoạn
+      c -->> ui: Đã lưu hoặc đoạn cần sửa
+    end
+    opt Phụ đề đủ điều kiện xuất bản
+      a -> ui: Chọn Xuất bản
+      ui -> c: POST /admin/videos/{id}/publish
+      c -> s: setSharedVideoPublished(videoId,\ntrue)
+      s -> r: Cập nhật trạng thái
+      r -->> s: Video đã xuất bản
+      s -->> c: Video đã cập nhật
+      c -->> ui: Trạng thái đã xuất bản
+    end
+  else Nguồn không dùng được
+    s -->> c: Lý do không thể nhập
+    c -->> ui: Lỗi nhập video
+    ui -->> a: Thông báo lỗi
   end
-end
-opt Mở mục Nhắc học
-  a -> ui: Xem danh sách nhắc
-  ui -> rem: GET /reminders
-  activate rem
-  rem -->> ui: Danh sách
-  deactivate rem
-  opt Bỏ một lời nhắc
-    a -> ui: Chọn bỏ nhắc
-    ui -> rem: DELETE /reminders/{id}
-    activate rem
-    rem -> r: Ghi trạng thái đã bỏ
-    activate r
-    r -->> rem: Kết quả
-    deactivate r
-    rem -->> ui: Xác nhận
-    deactivate rem
-  end
-  ui -->> a: Hiển thị danh sách hiện tại
+else Thu hồi video đã xuất bản
+  a -> ui: Xác nhận Thu hồi
+  ui -> c: POST /admin/videos/{id}/unpublish
+  c -> s: setSharedVideoPublished(videoId,\nfalse)
+  s -> r: Đưa video về nháp
+  r -->> s: Trạng thái đã cập nhật
+  s -->> c: Video nháp
+  c -->> ui: Cập nhật danh sách
+else Thao tác khác với video đã có
+  a -> ui: Chọn chỉnh thông tin, sắp xếp, xóa\nhoặc sửa mục từ
+  ui -> c: Gửi thao tác quản trị tương ứng
+  c -->> ui: Kết quả thay đổi hoặc lý do từ chối
 end
 @enduml

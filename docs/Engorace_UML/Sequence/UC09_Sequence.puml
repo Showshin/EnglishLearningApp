@@ -20,41 +20,60 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC09 — Sơ đồ tuần tự Quản lý video YouTube cá nhân
+title UC09 — Sơ đồ tuần tự Quản lý sổ từ vựng
 
 actor "Người học" as a
-boundary "VideoLearningView" as ui
+boundary "PracticeView" as p
+boundary "VideoNotebookView" as ui
 control "video.service" as v
+control "speech.controller" as sp
 database "Kho video và từ vựng\n(video.repository)" as r
-actor "YouTube" as yt
-a -> ui: Chọn thao tác trong thư viện
-alt Thêm video
-  ui -> v: POST /videos/import
-  v -> r: Tra video trùng và số lượng đã nhập
+actor "Edge TTS" as t
+opt Lưu từ từ bài luyện video
+  a -> p: Chọn Lưu từ
+  p -> v: POST /vocabulary
+  activate v
+  v -> r: Lưu từ cho người học
   activate r
-  r -->> v: Trạng thái kiểm tra
+  r -->> v: Từ đã lưu
   deactivate r
-  alt Liên kết và hạn mức hợp lệ
-    v -> yt: Lấy thông tin và phụ đề tiếng Anh
-    activate yt
-    yt -->> v: Nội dung nguồn hoặc lỗi
-    deactivate yt
-    opt Nguồn phù hợp
-      v -> v: Chia phụ đề thành đoạn luyện
-      v -> r: Lưu video và các đoạn
-      activate r
-      r -->> v: Video đã lưu
-      deactivate r
-    end
-  end
-else Gỡ video đã nhập
-  a -> ui: Xác nhận gỡ video
-  ui -> v: DELETE /videos/{id}
-  v -> r: Gỡ video theo quyền sở hữu
-  activate r
-  r -->> v: Trạng thái gỡ
-  deactivate r
+  v -->> p: Xác nhận đã lưu
+  deactivate v
+  p -->> a: Hiển thị trạng thái đã lưu
 end
-v -->> ui: Kết quả thao tác hoặc lỗi
-ui -->> a: Cập nhật thư viện hoặc báo lý do
+a -> ui: Mở Sổ từ vựng
+ui -> v: GET /vocabulary
+activate v
+v -> r: Đọc danh sách cá nhân
+activate r
+r -->> v: Danh sách từ
+deactivate r
+v -->> ui: Từ đã lưu
+deactivate v
+ui -->> a: Hiển thị sổ
+opt Người học thao tác với một từ
+  alt Nghe phát âm
+    a -> ui: Chọn nghe từ
+    ui -> sp: POST /speech/synthesize
+    activate sp
+    sp -> t: Tạo âm thanh phát âm
+    activate t
+    t -->> sp: Âm thanh nếu khả dụng
+    deactivate t
+    sp -->> ui: Âm thanh hoặc lỗi
+    deactivate sp
+    ui -->> a: Phát âm từ nếu có âm thanh
+  else Xóa từ
+    a -> ui: Chọn xóa từ
+    ui -> v: DELETE /vocabulary/{word}
+    activate v
+    v -> r: Gỡ từ khỏi sổ cá nhân
+    activate r
+    r -->> v: Kết quả xóa
+    deactivate r
+    v -->> ui: Xác nhận
+    deactivate v
+    ui -->> a: Cập nhật sổ
+  end
+end
 @enduml

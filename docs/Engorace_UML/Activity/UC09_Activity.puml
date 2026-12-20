@@ -23,35 +23,33 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC09  Quản lý video YouTube cá nhân
+UC09  Quản lý sổ từ vựng
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở thư viện video;
-:Chọn thao tác (Thêm liên kết
-YouTube hoặc Gỡ video đã nhập);
+if (Muốn lưu từ đang tra?) then ([Lưu từ])
+  :Chọn Lưu từ trong video;
+  |Hệ thống|
+  :Thêm từ vào Sổ từ vựng;
+else ([Mở sổ ngay])
+endif
+|Người học|
+:Mở Sổ từ vựng;
 |Hệ thống|
-if (Thao tác được chọn?) then ([Thêm video])
-  :Kiểm tra liên kết, video trùng
-và hạn mức;
-  if (Yêu cầu hợp lệ?) then ([Có])
-    :Lấy phụ đề tiếng Anh và chuẩn
-bị các đoạn luyện;
-    if (Phụ đề dùng được?) then ([Có])
-      :Lưu video và hiển thị trong thư
-viện;
-    else ([Không])
-      :Báo không nhập được video;
-    endif
-  else ([Không])
-    :Báo lý do và giữ thư viện cũ;
-  endif
-else ([Gỡ video đã nhập])
-  :Kiểm tra quyền và cập nhật thư
-viện hoặc báo lỗi;
+:Hiển thị danh sách từ đã lưu;
+|Người học|
+:Xem danh sách hoặc chọn thao tác
+trên một từ (Phát âm / Xóa từ);
+|Hệ thống|
+if (Có thao tác với từ?) then ([Nghe phát âm])
+  :Phát âm từ khi khả dụng;
+elseif (Xóa từ?) then ([Xóa từ])
+  :Xóa từ và cập nhật danh sách
+đã lưu;
+else ([Chỉ xem sổ])
 endif
 stop
 @enduml

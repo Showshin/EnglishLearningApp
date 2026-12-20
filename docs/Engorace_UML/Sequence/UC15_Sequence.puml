@@ -20,47 +20,65 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC15 — Sơ đồ tuần tự Xem lại hội thoại và phản hồi luyện tập
+title UC15 — Sơ đồ tuần tự Đối đầu từ vựng
 
 actor "Người học" as a
-boundary "BacTurboAssistant" as ui
-control "ai.service" as ai
-database "Kho dữ liệu trợ lý\n(ai.repository)" as r
-a -> ui: Mở Lịch sử
-ui -> ai: GET /ai/chats
-activate ai
-ai -> r: Đọc các phiên của người học
-activate r
-r -->> ai: Danh sách phiên
-deactivate r
-ai -->> ui: Lịch sử
-deactivate ai
-alt Có hội thoại
-  ui -->> a: Hiển thị danh sách
-  alt Mở một phiên
-    a -> ui: Chọn hội thoại
-    ui -> ai: GET hội thoại và phản hồi
-    activate ai
-    ai -> r: Đọc nội dung thuộc tài khoản
-    activate r
-    r -->> ai: Tin nhắn và góp ý nếu có
-    deactivate r
-    ai -->> ui: Hội thoại và phản hồi
-    deactivate ai
-    ui -->> a: Hiển thị tin nhắn cùng góp ý tương\nứng
-  else Xóa hội thoại
-    a -> ui: Xác nhận xóa
-    ui -> ai: DELETE /ai/chats/{id}
-    activate ai
-    ai -> r: Xóa phiên của người học
-    activate r
-    r -->> ai: Kết quả
-    deactivate r
-    ai -->> ui: Xác nhận xóa
-    deactivate ai
-    ui -->> a: Cập nhật lịch sử
+boundary "ngườiChơi : ArenaView" as ui
+control "battle.socket" as socket
+database "Kho kết quả thi đấu\n(battle.repository)" as r
+boundary "đốiThủ : ArenaView" as opp
+actor "Đối thủ" as oa
+a ->> ui: Tìm đối thủ
+ui ->> socket: match:join
+alt Hủy khi đang chờ
+  a ->> ui: Dừng tìm
+  ui ->> socket: match:leave
+else Ghép được đối thủ
+  socket -> r: Lấy bộ từ và khởi tạo trận
+  activate r
+  r -->> socket: Dữ liệu trận
+  deactivate r
+  socket ->> ui: match:found
+  socket ->> opp: match:found
+  opp ->> oa: Hiển thị thông tin trận
+  loop Còn vòng và trận tiếp tục
+    socket ->> ui: game:question
+    socket ->> opp: game:question
+    opt Đến mốc mở gợi ý
+      socket ->> ui: game:hint
+      socket ->> opp: game:hint
+    end
+    a ->> ui: Gửi đáp án
+    ui ->> socket: game:answer
+    opt Đối thủ gửi đáp án
+      oa ->> opp: Nhập đáp án
+      opp ->> socket: game:answer
+    end
+    socket -> socket: So khớp đáp án và xét hết giờ
+    socket ->> ui: game:roundEnd
+    socket ->> opp: game:roundEnd
+    opt Mất kết nối trong trận
+      alt Kết nối lại đúng hạn
+        ui ->> socket: game:resume
+        socket ->> ui: Trạng thái trận được khôi phục
+      else Hết thời gian chờ
+        socket -> r: Ghi kết quả hoặc hủy trận theo\ntrạng thái
+        activate r
+        r -->> socket: Trạng thái lưu
+        deactivate r
+        socket ->> opp: game:finish nếu đối thủ còn kết nối
+      end
+    end
   end
-else Chưa có hội thoại
-  ui -->> a: Hiển thị lịch sử trống
+  opt Trận hoàn tất đủ số vòng
+    socket -> r: Lưu kết quả và xử lý quyền nhận\nthưởng
+    activate r
+    r -->> socket: Kết quả đã lưu
+    deactivate r
+    socket ->> ui: game:finish
+    socket ->> opp: game:finish
+    ui ->> a: Hiển thị tổng kết trận
+    opp ->> oa: Hiển thị tổng kết nếu còn kết nối
+  end
 end
 @enduml

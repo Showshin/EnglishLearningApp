@@ -23,25 +23,45 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC07  Xem kế hoạch học tập cá nhân
+UC07  Luyện nghe và nói theo video
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở Kế hoạch trong trợ lý mobile;
+:Chọn video trong thư viện;
 |Hệ thống|
-:Tổng hợp kết quả học và lập kế\nhoạch;
-if (Có ghi chú bổ sung?) then ([Có])
-  :Hiển thị kế hoạch kèm ghi chú;
+:Tải video và tiến độ đã lưu;
+if (Mở được video?) then ([Có])
+  :Hiển thị các đoạn luyện;
+  while (Còn đoạn muốn luyện?) is ([Có])
+    |Người học|
+    :Nghe và gõ lại đoạn đã chọn
+(kèm tùy chọn tra từ / luyện nói);
+    |Hệ thống|
+    :Đối chiếu phụ đề;
+    if (Phần gõ khớp?) then ([Có])
+      :Hiển thị kết quả đúng;
+    else ([Chưa khớp])
+      :Chỉ phần cần sửa và cho luyện
+lại;
+    endif
+    if (Người học tra từ trong phụ đề?) then ([Tra từ])
+      :Hiển thị nghĩa theo UC11 nếu
+tra được;
+    else ([Bỏ qua])
+    endif
+    if (Người học thu âm luyện nói?) then ([Có])
+      :Đối chiếu lời đọc và hiển thị
+phản hồi;
+    else ([Tiếp tục luyện nghe])
+    endif
+    :Lưu tiến độ xem và cập nhật
+hoàn thành khi đủ điều kiện;
+  endwhile ([Không])
 else ([Không])
-  |Hệ thống|
-  :Hiển thị kế hoạch theo tiến độ;
+  :Báo không mở được video;
 endif
-|Người học|
-:Chọn một việc muốn thực hiện;
-|Hệ thống|
-:Mở hoạt động tương ứng;
 stop
 @enduml

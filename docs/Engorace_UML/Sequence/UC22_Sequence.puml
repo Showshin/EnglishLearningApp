@@ -20,42 +20,42 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC22 — Sơ đồ tuần tự Mua và trang bị vật phẩm trong Gara
+title UC22 — Sơ đồ tuần tự Quản lý nội dung lộ trình
 
-actor "Người học" as a
-boundary "GaraShop" as ui
-control "gamification.service" as s
-control "gamification.repository" as r
-database "MariaDB" as db
-a -> ui: Mở Gara
-ui -> s: GET /shop
+actor "Quản trị viên" as a
+boundary "AdminLessonsPanel" as ui
+control "admin.controller" as api
+control "admin.service" as s
+database "Kho dữ liệu quản trị\n(admin.repository)" as r
+a -> ui: Mở Nội dung học (/admin/content)
+ui -> api: GET /admin/content
+activate api
+api -> s: Lấy danh sách chủ đề, bài học & câu hỏi
 activate s
-s -> r: Đọc danh mục, số dư và quyền sở hữu
+s -> r: Đọc stages, lessons, questions (kèm topic/skill)
 activate r
-r -->> s: Dữ liệu Gara
+r -->> s: Dữ liệu cây nội dung
 deactivate r
-s -->> ui: Danh mục và điều kiện
+s -->> api: Cây nội dung hoàn chỉnh
 deactivate s
-ui -->> a: Hiển thị cửa hàng
-alt Mua vật phẩm
-  a -> ui: Chọn mua
-  ui -> s: POST /shop/items/{id}/purchase
-  s -> r: Kiểm tra điều kiện và thanh toán\nnếu đủ
+api -->> ui: Các chủ đề, bài học và câu hỏi
+deactivate api
+ui -->> a: Hiển thị các chủ đề, bài học và câu hỏi trong chủ đề
+a -> ui: Gửi thao tác cập nhật, thêm, xóa\nhoặc gắn nhãn topic/grammar_point
+ui -> api: Gửi thay đổi qua /admin/stages|lessons|questions
+api -> api: Kiểm tra dữ liệu đầu vào
+api -> s: Áp dụng nghiệp vụ cho mục được chọn
+alt Thay đổi hợp lệ
+  s -> r: Lưu thay đổi vào MariaDB
   activate r
-  r -> db: Cập nhật số dư và cấp vật phẩm\ntrong giao dịch
-  activate db
-  db -->> r: Trạng thái giao dịch
-  deactivate db
-  r -->> s: Số dư mới hoặc lý do từ chối
+  r -->> s: Kết quả cập nhật
   deactivate r
-else Trang bị hoặc gỡ vật phẩm trang trí
-  a -> ui: Chọn Trang bị hoặc Gỡ
-  ui -> s: Gửi yêu cầu thay đổi trang bị
-  s -> r: Kiểm tra quyền sở hữu và cập nhật\nvị trí
-  activate r
-  r -->> s: Trạng thái trang bị
-  deactivate r
+  s -->> api: Dữ liệu đã lưu
+  api -->> ui: Xác nhận
+  ui -->> a: Cập nhật cây nội dung
+else Vi phạm dữ liệu hoặc quy tắc nội dung
+  s -->> api: Lý do từ chối
+  api -->> ui: Lỗi nghiệp vụ
+  ui -->> a: Hiển thị lý do
 end
-s -->> ui: Kết quả hoặc lý do từ chối
-ui -->> a: Cập nhật Gara hoặc hiển thị thông\nbáo
 @enduml

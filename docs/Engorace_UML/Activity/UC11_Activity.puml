@@ -23,36 +23,21 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC11  Dịch văn bản hoặc tệp Anh Việt
+UC11  Tra cứu nghĩa của một từ
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở mục Dịch và chọn chiều dịch;
+:Chọn một từ tiếng Anh trong phụ\nđề;
 |Hệ thống|
-:Hiển thị nguồn nhập;
-|Người học|
-if (Dùng nguồn nào?) then ([Văn bản])
-  :Nhập văn bản và chọn Dịch;
-else ([Tệp])
-  |Người học|
-  :Chọn tệp văn bản và yêu cầu\ndịch;
-endif
-|Hệ thống|
-:Kiểm tra nội dung nhận được;
-if (Đầu vào hợp lệ?) then ([Có])
-  :Thực hiện dịch;
-  if (Có bản dịch?) then ([Có])
-    :Lưu và hiển thị bản dịch;
-  else ([Không])
-    |Hệ thống|
-    :Báo lỗi và cho thử lại;
-  endif
+:Tra nghĩa và thông tin đi kèm;
+if (Có kết quả?) then ([Có])
+  :Hiển thị nghĩa và các mục khả\ndụng;
 else ([Không])
   |Hệ thống|
-  :Báo lỗi đầu vào và giữ nội dung\nđã nhập;
+  :Báo không tra được từ;
 endif
 stop
 @enduml

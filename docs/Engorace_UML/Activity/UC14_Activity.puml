@@ -23,43 +23,31 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC14  Hỏi đáp và luyện tập với Bác Turbo
+UC14  Xem lại hội thoại và phản hồi luyện tập
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở Bác Turbo;
-:Gửi câu hỏi bằng văn bản
-hoặc thu âm giọng nói;
+:Mở Lịch sử hội thoại trên
+mobile;
 |Hệ thống|
-if (Đầu vào là giọng nói?) then ([Giọng nói])
-  :Nhận dạng lời nói (STT);
-else ([Văn bản])
-endif
-if (Có nội dung để xử lý?) then ([Có])
-  :Đọc yêu cầu và xác định cách xử
-lý;
-  if (Nhận ra lệnh mở trực
-tiếp?) then ([Có])
-    :Mở hoạt động từ lệnh giọng nói;
-  else ([Không])
-    :Chuẩn bị câu trả lời hoặc gợi ý
-dự phòng;
-    :Hiển thị phản hồi và các nút
-đích học gợi ý;
-    |Người học|
-    :Xem phản hồi (tùy chọn nhấn
-đích học được gợi ý);
-    |Hệ thống|
-    if (Có chọn đích gợi ý?) then ([Có])
-      :Mở hoạt động được phép;
-    else ([Không])
-    endif
+:Tải lịch sử hội thoại cá nhân;
+if (Có hội thoại?) then ([Có])
+  :Hiển thị danh sách hội thoại;
+  |Người học|
+  :Chọn hội thoại để xem lại
+hoặc xác nhận Xóa hội thoại;
+  |Hệ thống|
+  if (Thao tác được chọn?) then ([Xem lại])
+    :Hiển thị tin nhắn và góp ý
+nếu có;
+  else ([Xóa])
+    :Xóa phiên và làm mới lịch sử;
   endif
 else ([Không])
-  :Cho thu lại hoặc nhập chữ;
+  :Hiển thị lịch sử trống;
 endif
 stop
 @enduml

@@ -23,28 +23,36 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC20  Luyện thử video công khai
+UC20  Mua và trang bị vật phẩm trong Gara
 end title
 
-|Khách|
+|Người học|
 |Hệ thống|
-|Khách|
+|Người học|
 start
-:Mở phần luyện thử trên trang\ngiới thiệu;
+:Mở Gara;
 |Hệ thống|
-:Tải video mẫu và các đoạn luyện\nthử;
-if (Mở được video mẫu?) then ([Có])
-  while (Còn đoạn muốn luyện thử?) is ([Có])
-    |Khách|
-    :Nghe rồi gõ lại đoạn mẫu;
-    |Hệ thống|
-    :Hiển thị kết quả đối chiếu;
-  endwhile ([Không])
-  |Hệ thống|
-  :Mời đăng ký khi hết phần luyện\nthử;
-else ([Không])
-  |Hệ thống|
-  :Báo video chưa khả dụng hoặc\ncho thử tải lại;
+:Hiển thị vật phẩm, số dư và
+điều kiện mở khóa;
+|Người học|
+:Chọn Mua vật phẩm hoặc
+Trang bị / Gỡ vật phẩm đã sở hữu;
+|Hệ thống|
+if (Thao tác được chọn?) then ([Mua])
+  :Kiểm tra điều kiện, số dư và
+quyền sở hữu;
+  if (Có thể mua?) then ([Có])
+    :Trừ Race Coin, cấp vật phẩm
+hoặc hiệu ứng;
+    :Cập nhật số dư và trạng thái
+trong Gara;
+  else ([Không])
+    :Hiển thị lý do và giữ nguyên
+số dư;
+  endif
+else ([Trang bị hoặc gỡ])
+  :Kiểm tra và cập nhật vị trí
+trang bị;
 endif
 stop
 @enduml

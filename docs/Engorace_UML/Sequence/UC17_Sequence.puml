@@ -20,24 +20,32 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC17 — Sơ đồ tuần tự Xem bảng XP và giải đấu tuần
+title UC17 — Sơ đồ tuần tự Xem hồ sơ và thành tích cá nhân
 
 actor "Người học" as a
-boundary "RankingsView" as ui
-control "ranking.service" as api
-database "Kho xếp hạng\n(ranking.repository)" as r
-a -> ui: Mở Bảng xếp hạng
-ui -> api: GET /ranking
-api -> r: Đọc thứ hạng XP và RP trong hạng\nhiện tại
-activate r
-r -->> api: Các bảng và vị trí cá nhân
-deactivate r
-alt Tải dữ liệu thành công
-  api -->> ui: Dữ liệu xếp hạng
-  a -> ui: Chọn chế độ xem
-  ui -->> a: Hiển thị bảng và vị trí nếu có
-else Tải dữ liệu thất bại
-  api -->> ui: Lỗi tải
-  ui -->> a: Hiển thị trạng thái lỗi
-end
+boundary "ProfileView" as ui
+control "AuthContext" as auth
+control "WalletContext" as game
+control "LearningContext" as learn
+control "badges.controller" as badge
+a -> ui: Mở Hồ sơ
+ui -> auth: Đọc tài khoản đang đăng nhập
+activate auth
+auth -->> ui: Hồ sơ người học
+deactivate auth
+ui -> game: Đọc ví và chuỗi ngày học hiện tại
+activate game
+game -->> ui: Số dư và chuỗi ngày học
+deactivate game
+ui -> learn: Đọc tiến độ lộ trình đang dùng
+activate learn
+learn -->> ui: Tiến độ tổng hợp
+deactivate learn
+ui -> badge: GET /badges/me
+activate badge
+badge -->> ui: Huy hiệu đã đạt hoặc danh sách\ntrống
+deactivate badge
+ui -->> a: Hiển thị hồ sơ và thành tích khả\ndụng
+a -> ui: Chọn mục cần xem
+ui -->> a: Hiển thị chi tiết mục đã chọn
 @enduml

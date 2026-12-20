@@ -20,56 +20,64 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC31 — Sơ đồ tuần tự Quản lý kho vật phẩm người học
+title UC31 — Sơ đồ tuần tự Quản trị đầu vào & Tái huấn luyện mô hình AI (BKT / HLR)
 
 actor "Quản trị viên" as a
-boundary "AdminUserInventoryDialog" as ui
-control "admin.users.service" as s
-control "admin.users.repository" as r
-database "MariaDB" as db
-a -> ui: Mở kho vật phẩm của người học
-ui -> s: GET /admin/users/{userId}/inventory
-activate s
-s -> r: Đọc user_inventory, user_equipment\nvà user_boosters
-activate r
-r -> db: Truy vấn kho vật phẩm và danh mục
+boundary "AdminPlacementPanel\n(Tab Mô hình AI)" as ui
+control "admin.ml.controller" as api
+control "admin.ml.service\n(Node.js / TS)" as ml
+database "MariaDB &\nmodel-weights.json" as db
+control "RAM Server\n(MODEL_WEIGHTS)" as ram
+
+a -> ui: Mở tab Mô hình AI (/admin/placement)
+ui -> api: GET /admin/ml/status
+activate api
+api -> ml: getMlModelStatus()
+activate ml
+ml -> db: Đọc thống kê lượt trả lời & số học viên
 activate db
-db -->> r: Dữ liệu kho vật phẩm
+db -->> ml: Thống kê lịch sử làm bài hiện có
 deactivate db
-r -->> s: Danh sách sở hữu và trang bị
-deactivate r
-s -->> ui: Kho vật phẩm hiện tại
-deactivate s
-ui -->> a: Hiển thị kho vật phẩm người học
-alt Cấp mới hoặc chỉnh sửa vật phẩm/thẻ hỗ trợ
-  a -> ui: Chọn vật phẩm và lưu cấu hình
-  ui -> s: PUT /admin/users/{userId}/inventory/{itemId}
-  activate s
-  s -> r: Kiểm tra item và cập nhật kho\ntrong transaction
-  activate r
-  r -> db: Ghi user_inventory, user_equipment,\nuser_boosters
+ml -> ram: Đọc bộ trọng số & ngưỡng đang chạy
+ram -->> ml: MODEL_WEIGHTS hiện hành
+ml -->> api: Trạng thái mô hình & báo cáo gần nhất
+deactivate ml
+api -->> ui: JSON trạng thái & trọng số RAM
+deactivate api
+ui -->> a: Hiển thị trọng số BKT/HLR & bảng cấu hình ngưỡng
+
+alt Chỉnh ngưỡng rơi rớt HLR & các mức yếu
+  a -> ui: Chỉnh thông số và bấm Lưu ngưỡng
+  ui -> api: PUT /admin/ml/policy
+  activate api
+  api -> ml: updateMlPolicy(policy)
+  activate ml
+  ml -> db: Ghi cập nhật vào model-weights.json
+  ml -> ram: reloadModelWeights() (nạp nóng RAM)
+  ram -->> ml: Đã đồng bộ RAM Server
+  ml -->> api: Chính sách mới đang hiệu lực
+  deactivate ml
+  api -->> ui: Xác nhận lưu thành công
+  deactivate api
+  ui -->> a: Cập nhật giao diện & thông báo thành công
+else Huấn luyện lại & Nạp nóng RAM
+  a -> ui: Bấm "Huấn luyện lại & Nạp nóng RAM"
+  ui -> api: POST /admin/ml/retrain
+  activate api
+  api -> ml: retrainMlModels()
+  activate ml
+  ml -> db: SELECT lịch sử từ learning_answer_attempts
   activate db
-  db -->> r: Kết quả giao dịch
+  db -->> ml: Tập lịch sử làm bài theo người học
   deactivate db
-  r -->> s: Kho vật phẩm mới hoặc lỗi
-  deactivate r
-  s -->> ui: Phản hồi cập nhật
-  deactivate s
-  ui -->> a: Cập nhật danh sách hiển thị
-else Thu hồi vật phẩm
-  a -> ui: Chọn thu hồi và xác nhận
-  ui -> s: DELETE /admin/users/{userId}/inventory/{itemId}
-  activate s
-  s -> r: Xóa vật phẩm và gỡ trang bị liên quan
-  activate r
-  r -> db: DELETE từ user_inventory /\nuser_equipment / user_boosters
-  activate db
-  db -->> r: Xác nhận xóa
-  deactivate db
-  r -->> s: Kết quả thu hồi
-  deactivate r
-  s -->> ui: Danh sách sau khi thu hồi
-  deactivate s
-  ui -->> a: Cập nhật giao diện kho vật phẩm
+  ml -> ml: Tách tập Train / Test theo người học;\nfitBkt() + fitHlr() (SGD có chặn biên);\nTính ROC-AUC, Brier Score, MAE
+  ml -> db: Ghi bộ trọng số mới vào model-weights.json
+  ml -> ram: reloadModelWeights() (nạp nóng không restart)
+  ram -->> ml: MODEL_WEIGHTS đã cập nhật
+  ml -->> api: Báo cáo đánh giá & trọng số mới
+  deactivate ml
+  api -->> ui: Kết quả Retrain (ROC-AUC, Brier, MAE)
+  deactivate api
+  ui -->> a: Hiển thị bảng so sánh Baseline vs BKT vs HLR
 end
 @enduml

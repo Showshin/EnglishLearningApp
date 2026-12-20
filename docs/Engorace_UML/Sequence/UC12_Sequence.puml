@@ -20,28 +20,39 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC12 — Sơ đồ tuần tự Tra cứu nghĩa của một từ
+title UC12 — Sơ đồ tuần tự Xem và xóa lịch sử dịch
 
 actor "Người học" as a
-boundary "PracticeView" as ui
+boundary "TranslateView" as ui
 control "translations.service" as v
 database "Kho lịch sử dịch\n(translations.repository)" as r
-actor "Dịch vụ mô hình\nvăn bản" as m
-a -> ui: Chọn từ trong phụ đề
-ui -> v: POST /translate với từ tiếng Anh
-v -> m: Dịch một từ và lấy thông tin đi kèm
-activate m
-m -->> v: Dữ liệu từ hoặc lỗi
-deactivate m
-alt Có kết quả
-  v -> r: Lưu lượt dịch
-  activate r
-  r -->> v: Xác nhận
-  deactivate r
-  v -->> ui: Nghĩa và mục từ khả dụng
-  ui -->> a: Mở nội dung tra cứu
-else Tra cứu thất bại
-  v -->> ui: Lỗi dịch
-  ui -->> a: Báo không tra được từ
+a -> ui: Mở lịch sử dịch
+ui -> v: GET /translations
+activate v
+v -> r: Đọc các bản dịch gần đây
+activate r
+r -->> v: Danh sách bản dịch
+deactivate r
+v -->> ui: Lịch sử cá nhân
+deactivate v
+alt Có bản dịch
+  ui -->> a: Hiển thị danh sách
+  alt Xem bản dịch cũ
+    a -> ui: Chọn bản dịch
+    ui -->> a: Hiển thị lại nội dung
+  else Xóa lịch sử
+    a -> ui: Xác nhận xóa
+    ui -> v: DELETE /translations
+    activate v
+    v -> r: Xóa lịch sử theo tài khoản
+    activate r
+    r -->> v: Kết quả xóa
+    deactivate r
+    v -->> ui: Xác nhận
+    deactivate v
+    ui -->> a: Hiển thị lịch sử trống
+  end
+else Lịch sử trống
+  ui -->> a: Thông báo chưa có bản dịch
 end
 @enduml

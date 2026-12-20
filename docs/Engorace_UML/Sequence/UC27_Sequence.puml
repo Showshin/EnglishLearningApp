@@ -20,33 +20,28 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC27 — Sơ đồ tuần tự Quản lý từ vựng Đấu trường
+title UC27 — Sơ đồ tuần tự Xem thống kê vận hành
 
 actor "Quản trị viên" as a
-boundary "AdminArenaPanel" as ui
-control "admin.catalog.service" as api
-database "Kho danh mục\n(admin.catalog.repository)" as r
-a -> ui: Mở quản lý Đấu trường
-ui -> api: GET /admin/battle-words
-activate api
-api -> r: Đọc ngân hàng từ
+boundary "AdminOverview hoặc\nAdminStats" as ui
+control "admin.service" as api
+control "admin.repository" as r
+database "MariaDB" as db
+a -> ui: Chọn bảng thống kê hoặc bộ lọc
+ui -> api: GET tài nguyên tương ứng trong\n/admin/stats
+api -> r: Lấy số liệu theo tiêu chí
 activate r
-r -->> api: Danh sách từ
+r -> db: Truy vấn dữ liệu tổng hợp
+activate db
+db -->> r: Số liệu hoặc kết quả trống
+deactivate db
+r -->> api: Dữ liệu báo cáo
 deactivate r
-api -->> ui: Dữ liệu từ vựng
-deactivate api
-ui -->> a: Hiển thị danh sách
-a -> ui: Thêm, sửa hoặc xác nhận xóa từ
-ui -> api: Gửi thay đổi qua\n/admin/battle-words
-alt Yêu cầu được chấp nhận
-  api -> r: Lưu thay đổi
-  activate r
-  r -->> api: Kết quả ghi
-  deactivate r
-  api -->> ui: Xác nhận
-  ui -->> a: Hiển thị danh sách đã cập nhật
-else Từ trùng hoặc dữ liệu sai
-  api -->> ui: Lý do từ chối
-  ui -->> a: Hiển thị lỗi
+alt Tải dữ liệu thành công
+  api -->> ui: Chỉ số và danh sách
+  ui -->> a: Hiển thị thống kê hoặc trạng thái\ntrống
+else Tải dữ liệu thất bại
+  api -->> ui: Lỗi tải thống kê
+  ui -->> a: Hiển thị thông báo và cho tải lại
 end
 @enduml

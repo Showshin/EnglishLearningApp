@@ -23,43 +23,25 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC25  Duyệt và xuất bản video chung
+UC25  Quản lý từ vựng Đấu trường
 end title
 
 |Quản trị viên|
 |Hệ thống|
 |Quản trị viên|
 start
-:Mở trang quản lý Video;
-:Chọn Nhập video YouTube mới
-hoặc Quản lý video hiện có;
+:Mở quản lý Đấu trường;
 |Hệ thống|
-if (Thao tác được chọn?) then ([Nhập và xuất bản])
-  :Kiểm tra nguồn và tải phụ đề;
-  if (Có phụ đề phù hợp?) then ([Có])
-    :Tạo video nháp và các đoạn;
-    |Quản trị viên|
-    :Mở bản nháp, duyệt/chỉnh sửa
-phụ đề và chọn Xuất bản;
-    |Hệ thống|
-    if (Có chỉnh sửa đoạn?) then ([Có])
-      :Kiểm tra thay đổi phụ đề;
-      if (Đoạn hợp lệ?) then ([Có])
-        :Lưu phụ đề đã duyệt và xuất bản
-vào thư viện chung;
-      else ([Không])
-        :Chỉ rõ đoạn cần sửa;
-      endif
-    else ([Giữ nguyên phụ đề])
-      :Đưa video đã xuất bản vào
-thư viện chung;
-    endif
-  else ([Không])
-    :Báo không nhập được video;
-  endif
-else ([Quản lý video hiện có])
-  :Kiểm tra và cập nhật video
-hoặc mục từ;
+:Hiển thị danh sách từ vựng;
+|Quản trị viên|
+:Thêm, sửa hoặc xác nhận xóa từ;
+|Hệ thống|
+:Kiểm tra dữ liệu và trùng lặp\nkhi áp dụng;
+if (Yêu cầu hợp lệ?) then ([Có])
+  :Lưu và cập nhật danh sách từ;
+else ([Không])
+  |Hệ thống|
+  :Báo lỗi và giữ dữ liệu đã lưu;
 endif
 stop
 @enduml

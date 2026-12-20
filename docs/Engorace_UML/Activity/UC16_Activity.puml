@@ -23,54 +23,28 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC16  Đối đầu từ vựng
+UC16  Xem bảng XP và giải đấu tuần
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Chọn tìm đối thủ;
+:Mở Bảng xếp hạng;
 |Hệ thống|
-:Đưa người học vào hàng chờ;
-if (Hủy trước khi có đối thủ?) then ([Hủy tìm])
+:Tải bảng XP và dữ liệu giải đấu\ntuần;
+if (Tải thành công?) then ([Có])
   |Người học|
-  :Chọn dừng tìm;
+  :Chọn bảng XP hoặc giải đấu tuần;
   |Hệ thống|
-  :Rời hàng chờ;
-else ([Chờ ghép])
-  :Ghép trận khi có đối thủ;
-  while (Còn vòng và trận tiếp tục?) is ([Có])
-    :Hiển thị câu hỏi và các gợi ý;
-    if (Mất kết nối?) then ([Có])
-      :Chờ người chơi kết nối lại;
-      if (Kết nối lại đúng hạn?) then ([Có])
-        :Khôi phục trạng thái của trận;
-      else ([Không])
-        :Xử lý rời trận theo trạng thái
-và thông báo kết quả;
-        break
-      endif
-    else ([Không])
-    endif
-    |Người học|
-    :Gửi đáp án trong thời gian của
-vòng;
-    |Hệ thống|
-    :Kiểm tra đáp án nhận được;
-    if (Có người đúng trước khi
-hết giờ?) then ([Có])
-      :Công bố người đúng đầu tiên;
-    else ([Không])
-      :Kết thúc vòng mà không có người
-thắng;
-    endif
-  endwhile ([Không])
-  if (Trận kết thúc bình thường?) then ([Có])
-    :Lưu kết quả trận và hiện phần
-thưởng nếu đủ điều kiện;
-  else ([Đã rời trận])
+  :Hiển thị danh sách và vị trí\nnếu có;
+  if (Chưa có thứ hạng tuần?) then ([Có])
+    :Hiển thị trạng thái chưa xếp\nhạng tuần;
+  else ([Không])
   endif
+else ([Không])
+  |Hệ thống|
+  :Báo không tải được bảng xếp\nhạng;
 endif
 stop
 @enduml

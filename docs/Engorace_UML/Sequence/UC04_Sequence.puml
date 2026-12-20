@@ -20,51 +20,38 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC04 — Sơ đồ tuần tự Cập nhật hồ sơ và bảo mật tài khoản
+title UC04 — Sơ đồ tuần tự Xem lộ trình học và tiến độ
 
 actor "Người học" as a
-boundary "Hồ sơ\n(ProfileView)" as ui
-control "auth.controller" as api
-control "auth.service" as s
-database "Kho tài khoản\n(auth.repository)" as r
-actor "Google hoặc\nFacebook" as idp
-a -> ui: Mở phần tài khoản trong Hồ sơ
-ui -->> a: Hiện thông tin và các lựa chọn
-a -> ui: Chỉnh sửa và xác nhận
-opt Muốn liên kết Google hoặc Facebook
-  ui -> idp: Mở bước xác thực của nhà cung cấp
-  idp -->> ui: Thông tin xác thực hoặc trạng thái hủy
-end
-alt Thao tác sẵn sàng gửi
-  ui -> api: Gửi yêu cầu cập nhật
-  activate api
-  api -> s: Xử lý thay đổi theo loại thao tác
-  activate s
-  opt Có yêu cầu liên kết tài khoản
-    s -> idp: Xác minh định danh bên ngoài
-    idp -->> s: Định danh hoặc lý do từ chối
+boundary "Lộ trình\n(RouteMapCard)" as ui
+control "learning.controller" as api
+control "learning.service" as s
+database "Kho lộ trình và tiến độ\n(learning.repository)" as r
+a -> ui: Mở màn hình Lộ trình (/study)
+ui -> api: GET /progress?scope=active
+activate api
+api -> s: getUserProgress(userId, activeScope)
+activate s
+s -> r: Đọc các bài học của chủ đề hiện tại,\ntiến độ và trạng thái mở khóa lộ trình
+activate r
+r -->> s: Dữ liệu từng phần hoặc lỗi
+deactivate r
+s -->> api: Danh sách bài hiện hành & mốc cổng
+deactivate s
+api -->> ui: Chủ đề hiện tại, các bài học & trạng thái khóa
+deactivate api
+alt Tải dữ liệu thành công
+  ui -> ui: Dựng bản đồ các bài học, hàng rào cuối chủ đề\nvà lớp sương mù cho chủ đề chưa mở
+  ui -->> a: Hiển thị tên chủ đề hiện tại & tiến độ
+  a -> ui: Chọn một bài học hoặc Học vượt chủ đề
+  alt Chọn Học vượt chủ đề
+    ui -->> a: Mở hộp thoại Học vượt chủ đề (UC30)
+  else Bài được phép học
+    ui -->> a: Hiện thông tin bài và nút Bắt đầu
+  else Bài còn khóa
+    ui -->> a: Giữ trạng thái khóa
   end
-  s -> r: Đọc hồ sơ và phương thức liên quan
-  activate r
-  r -->> s: Trạng thái hiện tại của tài khoản
-  deactivate r
-  s -> s: Kiểm tra điều kiện thay đổi
-  opt Yêu cầu đáp ứng điều kiện
-    s -> r: Lưu hồ sơ hoặc phương thức đăng nhập
-    activate r
-    r -->> s: Kết quả lưu
-    deactivate r
-  end
-  s -->> api: Kết quả hoặc lý do từ chối
-  deactivate s
-  api -->> ui: Trạng thái cập nhật
-  deactivate api
-  alt Đã lưu thay đổi
-    ui -->> a: Hiển thị thông tin mới
-  else Yêu cầu bị từ chối
-    ui -->> a: Báo lý do và giữ thông tin đã lưu
-  end
-else Xác thực ngoài chưa hoàn tất
-  ui -->> a: Giữ phương thức đăng nhập hiện tại
+else Tải dữ liệu thất bại
+  ui -->> a: Thông báo không tải được lộ trình
 end
 @enduml

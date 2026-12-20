@@ -20,33 +20,37 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC26 — Sơ đồ tuần tự Quản lý danh mục vật phẩm
+title UC26 — Sơ đồ tuần tự Tra cứu và cập nhật tài khoản
 
 actor "Quản trị viên" as a
-boundary "AdminShopPanel" as ui
-control "admin.catalog.service" as api
-database "Kho danh mục\n(admin.catalog.repository)" as r
-a -> ui: Mở quản lý Cửa hàng
-ui -> api: GET /admin/shop-items
-activate api
-api -> r: Đọc danh mục vật phẩm
+boundary "AdminUsersPanel" as ui
+control "admin.users.service" as s
+control "admin.users.repository" as r
+database "MariaDB" as db
+a -> ui: Tìm người dùng hoặc lọc vai trò
+ui -> s: GET /admin/users
+activate s
+s -> r: Tìm tài khoản theo bộ lọc
 activate r
-r -->> api: Danh mục
+r -->> s: Danh sách kết quả
 deactivate r
-api -->> ui: Dữ liệu vật phẩm
-deactivate api
-ui -->> a: Hiển thị danh mục
-a -> ui: Chọn thêm, sửa hoặc xác nhận xóa
-ui -> api: Gửi thao tác trên /admin/shop-items
-alt Yêu cầu được chấp nhận
-  api -> r: Lưu thay đổi vật phẩm
+s -->> ui: Tài khoản phù hợp nếu có
+deactivate s
+ui -->> a: Hiển thị danh sách hoặc trạng thái\ntrống
+opt Có tài khoản cần sửa
+  a -> ui: Chọn tài khoản và gửi thay đổi
+  ui -> s: PATCH /admin/users/{id}
+  activate s
+  s -> r: Kiểm tra quy tắc vai trò và cập\nnhật
   activate r
-  r -->> api: Kết quả cập nhật
+  r -> db: Đọc và ghi thay đổi hợp lệ
+  activate db
+  db -->> r: Kết quả giao dịch
+  deactivate db
+  r -->> s: Kết quả hoặc lý do từ chối
   deactivate r
-  api -->> ui: Xác nhận
-  ui -->> a: Làm mới danh mục
-else Mã trùng hoặc cấu hình không hợp lệ
-  api -->> ui: Lỗi dữ liệu
-  ui -->> a: Hiển thị lỗi và giữ danh mục cũ
+  s -->> ui: Tài khoản mới hoặc lỗi nghiệp vụ
+  deactivate s
+  ui -->> a: Hiển thị kết quả thao tác
 end
 @enduml

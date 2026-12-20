@@ -23,32 +23,49 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC05 — Xem lộ trình học và tiến độ
+UC05 — Làm bài học thích nghi (BKT · HLR · NLP) và nhận kết quả
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở màn hình Lộ trình (/study);
+:Chọn bắt đầu bài đã mở;
 |Hệ thống|
-:Tải từng phần chặng đang học\n(scope=active) và tiến độ cá nhân;
-if (Tải thành công?) then ([Có])
-  :Hiển thị tên chủ đề hiện tại,\ncác bài học trong chủ đề, hàng rào khóa\ncuối chủ đề và lớp sương mù chủ đề sau;
+:Đọc lịch sử làm bài & nạp trọng số\nMODEL_WEIGHTS trên RAM;
+:Chạy AI Ba Chiều (BKT · HLR · NLP)\nsoạn bộ câu hỏi thích nghi theo năng lực,\nđổi dạng câu & gắn nhãn "↺ ÔN LẠI" nếu có;
+:Hiển thị câu hỏi, nhãn "↺ ÔN LẠI"\n(nếu có) và số tim của lượt;
+while (Còn câu và còn tim?) is ([Có])
   |Người học|
-  :Chọn một bài học hoặc\nchọn Học vượt chủ đề;
+  :Gửi đáp án (Nhập/chọn đáp án\nhoặc Thu âm câu nói);
   |Hệ thống|
-  if (Chọn Học vượt chủ đề?) then ([Có])
-    :Chuyển sang luồng kiểm tra\nhọc vượt (UC32);
+  if (Là câu luyện nói?) then ([Có])
+    :Nhận dạng lời nói (STT)\nvà căn chỉnh phát âm LCS;
   else ([Không])
-    if (Bài được phép học?) then ([Có])
-      :Hiển thị thông tin bài\nvà nút Bắt đầu học;
-    else ([Không])
-      :Giữ trạng thái khóa\nvà gợi ý hoàn thành bài trước;
-    endif
   endif
+  if (Có câu trả lời để chấm?) then ([Có])
+    :Chấm điểm, ghi sự kiện vào\nlearning_answer_attempts;
+    if (Đáp án đúng?) then ([Đúng])
+      :Báo đúng và chuyển câu tiếp theo;
+    else ([Sai])
+      :Chạy NLP chẩn đoán lỗi gốc,\nhiện gợi ý sửa lỗi tiếng Việt, trừ tim\nvà xếp câu làm lại nếu còn tim;
+    endif
+  else ([Không nhận được lời])
+    :Cho thu lại và giữ nguyên số tim;
+  endif
+endwhile ([Không])
+if (Hết tim?) then ([Có])
+  :Kết thúc lượt và cho thử lại;
 else ([Không])
-  :Báo không tải được lộ trình\nvà cho thử lại;
+  |Người học|
+  :Tiếp tục xem kết quả toàn bài;
+  |Hệ thống|
+  :Xác thực toàn bài, cập nhật\nuser_adaptive_decisions (BKT/HLR/NLP);
+  if (Đủ câu trả lời hợp lệ?) then ([Có])
+    :Ghi tiến độ, cộng phần thưởng phù hợp\nvà hiển thị tổng kết bài học;
+  else ([Không])
+    :Yêu cầu thử lại và giữ tiến độ cũ;
+  endif
 endif
 stop
 @enduml

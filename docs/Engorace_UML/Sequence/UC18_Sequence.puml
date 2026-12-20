@@ -20,32 +20,29 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC18 — Sơ đồ tuần tự Xem hồ sơ và thành tích cá nhân
+title UC18 — Sơ đồ tuần tự Luyện thử video công khai
 
-actor "Người học" as a
-boundary "ProfileView" as ui
-control "AuthContext" as auth
-control "WalletContext" as game
-control "LearningContext" as learn
-control "badges.controller" as badge
-a -> ui: Mở Hồ sơ
-ui -> auth: Đọc tài khoản đang đăng nhập
-activate auth
-auth -->> ui: Hồ sơ người học
-deactivate auth
-ui -> game: Đọc ví và chuỗi ngày học hiện tại
-activate game
-game -->> ui: Số dư và chuỗi ngày học
-deactivate game
-ui -> learn: Đọc tiến độ lộ trình đang dùng
-activate learn
-learn -->> ui: Tiến độ tổng hợp
-deactivate learn
-ui -> badge: GET /badges/me
-activate badge
-badge -->> ui: Huy hiệu đã đạt hoặc danh sách\ntrống
-deactivate badge
-ui -->> a: Hiển thị hồ sơ và thành tích khả\ndụng
-a -> ui: Chọn mục cần xem
-ui -->> a: Hiển thị chi tiết mục đã chọn
+actor "Khách" as a
+boundary "DemoVideoPanel" as ui
+control "video.controller" as api
+database "Kho video và từ vựng\n(video.repository)" as r
+a -> ui: Mở phần luyện thử
+ui -> api: GET /demo/video
+api -> r: Tìm video mẫu và các đoạn xem thử\nqua video.service
+activate r
+r -->> api: Dữ liệu mẫu nếu có
+deactivate r
+alt Có video mẫu
+  api -->> ui: Video và các đoạn xem thử
+  ui -->> a: Mở bài luyện thử
+  loop Các đoạn mẫu
+    a -> ui: Nghe rồi gửi phần gõ lại
+    ui -> ui: Đối chiếu phụ đề trong PracticeView
+    ui -->> a: Hiển thị kết quả đoạn
+  end
+  ui -->> a: Mời đăng ký khi hết phần thử
+else Không tải được video mẫu
+  api -->> ui: Không khả dụng hoặc lỗi
+  ui -->> a: Hiển thị trạng thái phù hợp
+end
 @enduml

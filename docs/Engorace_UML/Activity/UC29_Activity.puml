@@ -23,26 +23,37 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC29  Xem thống kê vận hành
+UC29  Quản lý kho vật phẩm người học
 end title
 
 |Quản trị viên|
 |Hệ thống|
 |Quản trị viên|
 start
-:Chọn mục thống kê hoặc khoảng\nthời gian;
+:Mở hộp thoại Kho vật phẩm của một
+người học trong mục Người dùng;
 |Hệ thống|
-:Tải và tổng hợp số liệu;
-if (Tải thành công?) then ([Có])
-  if (Có dữ liệu phù hợp?) then ([Có])
-    :Hiển thị chỉ số, biểu đồ hoặc\ndanh sách;
+:Đọc danh sách vật phẩm đã sở hữu,
+trang bị đang gắn và thẻ hỗ trợ hiện có;
+:Hiển thị kho vật phẩm cùng danh mục
+vật phẩm hệ thống;
+|Quản trị viên|
+:Chọn Cấp/chỉnh sửa vật phẩm
+hoặc Xác nhận thu hồi vật phẩm;
+|Hệ thống|
+if (Thao tác được chọn?) then ([Cấp hoặc chỉnh sửa])
+  :Kiểm tra vật phẩm và ràng buộc hợp lệ;
+  if (Dữ liệu hợp lệ?) then ([Có])
+    :Cập nhật user_inventory, user_equipment
+hoặc user_boosters trong giao dịch;
+    :Trả kho vật phẩm mới;
   else ([Không])
-    |Hệ thống|
-    :Hiển thị trạng thái trống;
+    :Báo lỗi dữ liệu không hợp lệ;
   endif
-else ([Không])
-  |Hệ thống|
-  :Báo lỗi và cho tải lại;
+else ([Thu hồi vật phẩm])
+  :Xóa bản ghi sở hữu, gỡ trang bị nếu
+đang gắn và cập nhật kho;
+  :Hiển thị danh sách sau khi thu hồi;
 endif
 stop
 @enduml

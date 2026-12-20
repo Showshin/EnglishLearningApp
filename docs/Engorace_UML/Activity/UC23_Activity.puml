@@ -23,46 +23,43 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC23  Đặt và quản lý nhắc học
+UC23  Duyệt và xuất bản video chung
 end title
 
-|Người học|
+|Quản trị viên|
 |Hệ thống|
-|Người học|
+|Quản trị viên|
 start
-:Mở Bác Turbo và chọn
-Đặt lời nhắc hoặc Xem nhắc đã đặt;
+:Mở trang quản lý Video;
+:Chọn Nhập video YouTube mới
+hoặc Quản lý video hiện có;
 |Hệ thống|
-if (Thao tác được chọn?) then ([Đặt lời nhắc])
-  :Xem yêu cầu và xác định thời
-điểm nhắc học;
-  if (Có thời điểm rõ ràng?) then ([Có])
-    :Hiển thị đề xuất nhắc học;
-    |Người học|
-    :Xác nhận đặt lời nhắc hoặc Bỏ qua;
+if (Thao tác được chọn?) then ([Nhập và xuất bản])
+  :Kiểm tra nguồn và tải phụ đề;
+  if (Có phụ đề phù hợp?) then ([Có])
+    :Tạo video nháp và các đoạn;
+    |Quản trị viên|
+    :Mở bản nháp, duyệt/chỉnh sửa
+phụ đề và chọn Xuất bản;
     |Hệ thống|
-    if (Người học xác nhận?) then ([Xác nhận])
-      :Kiểm tra thời điểm và lưu lời
-nhắc;
-      if (Lưu được?) then ([Có])
-        :Cập nhật lịch nhắc;
+    if (Có chỉnh sửa đoạn?) then ([Có])
+      :Kiểm tra thay đổi phụ đề;
+      if (Đoạn hợp lệ?) then ([Có])
+        :Lưu phụ đề đã duyệt và xuất bản
+vào thư viện chung;
       else ([Không])
-        :Báo không đặt được lời nhắc;
+        :Chỉ rõ đoạn cần sửa;
       endif
-    else ([Bỏ qua])
-      :Giữ lịch nhắc hiện tại;
+    else ([Giữ nguyên phụ đề])
+      :Đưa video đã xuất bản vào
+thư viện chung;
     endif
   else ([Không])
-    :Hỏi lại thời điểm cần nhắc;
+    :Báo không nhập được video;
   endif
-else ([Xem nhắc đã đặt])
-  :Hiển thị danh sách lịch nhắc;
-  |Người học|
-  :Chọn mở đích học hoặc bỏ lời
-nhắc;
-  |Hệ thống|
-  :Mở hoạt động hoặc cập nhật danh
-sách;
+else ([Quản lý video hiện có])
+  :Kiểm tra và cập nhật video
+hoặc mục từ;
 endif
 stop
 @enduml

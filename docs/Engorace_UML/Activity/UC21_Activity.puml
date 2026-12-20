@@ -23,37 +23,46 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC21  Ôn tập các mục đến hạn
+UC21  Đặt và quản lý nhắc học
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Chọn Ôn tập;
+:Mở Bác Turbo và chọn
+Đặt lời nhắc hoặc Xem nhắc đã đặt;
 |Hệ thống|
-:Tải các mục đến hạn;
-if (Tải thành công?) then ([Có])
-  if (Có mục đến hạn?) then ([Có])
-    :Mở phiên ôn ngắn;
-    while (Còn mục trong phiên?) is ([Có])
-      |Người học|
-      :Gửi đáp án cho mục đang ôn;
-      |Hệ thống|
-      :Chấm và hiển thị phản hồi;
-      if (Đáp án đúng?) then ([Đúng])
-        :Cập nhật lần ôn tiếp theo;
-      else ([Sai])
-        :Hiển thị đáp án và đặt lần ôn
-gần hơn;
+if (Thao tác được chọn?) then ([Đặt lời nhắc])
+  :Xem yêu cầu và xác định thời
+điểm nhắc học;
+  if (Có thời điểm rõ ràng?) then ([Có])
+    :Hiển thị đề xuất nhắc học;
+    |Người học|
+    :Xác nhận đặt lời nhắc hoặc Bỏ qua;
+    |Hệ thống|
+    if (Người học xác nhận?) then ([Xác nhận])
+      :Kiểm tra thời điểm và lưu lời
+nhắc;
+      if (Lưu được?) then ([Có])
+        :Cập nhật lịch nhắc;
+      else ([Không])
+        :Báo không đặt được lời nhắc;
       endif
-    endwhile ([Không])
-    :Hiển thị kết quả phiên;
+    else ([Bỏ qua])
+      :Giữ lịch nhắc hiện tại;
+    endif
   else ([Không])
-    :Thông báo chưa có mục đến hạn;
+    :Hỏi lại thời điểm cần nhắc;
   endif
-else ([Không])
-  :Báo lỗi và cho tải lại;
+else ([Xem nhắc đã đặt])
+  :Hiển thị danh sách lịch nhắc;
+  |Người học|
+  :Chọn mở đích học hoặc bỏ lời
+nhắc;
+  |Hệ thống|
+  :Mở hoạt động hoặc cập nhật danh
+sách;
 endif
 stop
 @enduml

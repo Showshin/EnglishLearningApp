@@ -31,22 +31,22 @@ actor "Dịch vụ mô hình\nvăn bản" as ai <<service>>
 actor "Nhận dạng giọng nói" as stt <<service>>
 
 rectangle "Engorace" {
-  usecase "UC08\nLuyện nghe và nói theo video" as UC08
-  usecase "UC09\nQuản lý video YouTube cá nhân" as UC09
-  usecase "UC10\nQuản lý sổ từ vựng" as UC10
-  usecase "UC11\nDịch văn bản hoặc tệp Anh\nViệt" as UC11
-  usecase "UC12\nTra cứu nghĩa của một từ" as UC12
-  usecase "UC13\nXem và xóa lịch sử dịch" as UC13
+  usecase "UC07\nLuyện nghe và nói theo video" as UC07
+  usecase "UC08\nQuản lý video YouTube cá nhân" as UC08
+  usecase "UC09\nQuản lý sổ từ vựng" as UC09
+  usecase "UC10\nDịch văn bản hoặc tệp Anh\nViệt" as UC10
+  usecase "UC11\nTra cứu nghĩa của một từ" as UC11
+  usecase "UC12\nXem và xóa lịch sử dịch" as UC12
 }
 
+n -- UC07
 n -- UC08
 n -- UC09
 n -- UC10
 n -- UC11
 n -- UC12
-n -- UC13
-UC08 -- stt
-UC09 -- yt
+UC07 -- stt
+UC08 -- yt
+UC10 -- ai
 UC11 -- ai
-UC12 -- ai
 @enduml

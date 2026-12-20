@@ -23,25 +23,32 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC26  Quản lý danh mục vật phẩm
+UC26  Tra cứu và cập nhật tài khoản
 end title
 
 |Quản trị viên|
 |Hệ thống|
 |Quản trị viên|
 start
-:Mở quản lý Cửa hàng;
+:Tìm người dùng hoặc lọc theo
+vai trò;
 |Hệ thống|
-:Hiển thị danh mục vật phẩm;
-|Quản trị viên|
-:Chọn thêm, sửa hoặc xác nhận\nxóa;
-|Hệ thống|
-:Kiểm tra thay đổi theo quy tắc\ndanh mục;
-if (Yêu cầu hợp lệ?) then ([Có])
-  :Cập nhật danh mục và báo kết\nquả;
-else ([Không])
+:Tìm các tài khoản phù hợp;
+if (Có kết quả?) then ([Có])
+  :Hiển thị danh sách tài khoản;
+  |Quản trị viên|
+  :Chọn tài khoản và gửi thông tin
+điều chỉnh;
   |Hệ thống|
-  :Báo lỗi và giữ danh mục đã lưu;
+  :Kiểm tra vai trò và dữ liệu;
+  if (Được phép cập nhật?) then ([Có])
+    :Lưu và hiển thị dữ liệu mới;
+  else ([Không])
+    :Báo lý do và giữ dữ liệu đã lưu;
+  endif
+else ([Không])
+  :Hiển thị danh sách trống và cho
+đổi bộ lọc;
 endif
 stop
 @enduml

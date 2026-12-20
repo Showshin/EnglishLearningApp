@@ -34,19 +34,16 @@ actor "Google hoặc Facebook" as identity <<service>>
 rectangle "Engorace" {
   usecase "UC01\nĐăng ký tài khoản qua email" as UC01
   usecase "UC02\nĐăng nhập hệ thống" as UC02
-  usecase "UC03\nKết thúc phiên đăng nhập" as UC03
-  usecase "UC04\nCập nhật hồ sơ và bảo mật tài\nkhoản" as UC04
-  usecase "UC20\nLuyện thử video công khai" as UC20
+  usecase "UC03\nCập nhật hồ sơ và bảo mật tài\nkhoản" as UC03
+  usecase "UC18\nLuyện thử video công khai" as UC18
 }
 
 k -- UC01
 k -- UC02
 q -- UC02
 n -- UC03
-q -- UC03
-n -- UC04
-k -- UC20
+k -- UC18
 UC01 -- mail
 UC02 -- identity
-UC04 -- identity
+UC03 -- identity
 @enduml

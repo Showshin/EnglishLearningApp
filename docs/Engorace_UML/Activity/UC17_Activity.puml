@@ -23,28 +23,24 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC17  Xem bảng XP và giải đấu tuần
+UC17  Xem hồ sơ và thành tích cá nhân
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở Bảng xếp hạng;
+:Mở Hồ sơ;
 |Hệ thống|
-:Tải bảng XP và dữ liệu giải đấu\ntuần;
-if (Tải thành công?) then ([Có])
-  |Người học|
-  :Chọn bảng XP hoặc giải đấu tuần;
-  |Hệ thống|
-  :Hiển thị danh sách và vị trí\nnếu có;
-  if (Chưa có thứ hạng tuần?) then ([Có])
-    :Hiển thị trạng thái chưa xếp\nhạng tuần;
-  else ([Không])
-  endif
+:Tập hợp thông tin, tiến độ, ví\nvà huy hiệu;
+:Hiển thị thông tin và thành\ntích cá nhân;
+if (Có huy hiệu?) then ([Có])
+  :Hiển thị các huy hiệu đã đạt;
 else ([Không])
   |Hệ thống|
-  :Báo không tải được bảng xếp\nhạng;
+  :Hiển thị trạng thái chưa có huy\nhiệu;
 endif
+|Người học|
+:Xem mục quan tâm;
 stop
 @enduml

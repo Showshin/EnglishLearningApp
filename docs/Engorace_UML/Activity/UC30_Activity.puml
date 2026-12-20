@@ -23,35 +23,33 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC30  Theo dõi và nhận thưởng nhiệm vụ
+UC30 — Kiểm tra đầu vào & Học vượt chủ đề
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở mục Nhiệm vụ và phần thưởng;
+:Chọn Kiểm tra đầu vào hoặc\nchọn Học vượt chủ đề trên bản đồ;
 |Hệ thống|
-:Đọc danh sách nhiệm vụ ngày, tuần,
-tiến độ từ activity_events và trạng thái
-nhận thưởng từ economy_ledger;
-:Hiển thị tiến độ và trạng thái từng
-nhiệm vụ;
-|Người học|
-:Xem tiến độ hoặc nhấn Nhận thưởng
-cho nhiệm vụ đã đạt mục tiêu;
-|Hệ thống|
-if (Có yêu cầu nhận thưởng?) then ([Chọn nhận thưởng])
-  :Kiểm tra điều kiện hoàn thành và khóa
-chống nhận trùng trong giao dịch;
-  if (Hợp lệ và chưa nhận?) then ([Hợp lệ])
-    :Cộng RC, XP, RP vào tài khoản và ghi
-sổ cái economy_ledger;
-    :Trả số dư mới và đánh dấu đã nhận;
-  else ([Chưa đủ tiến độ hoặc đã nhận])
-    :Trả thông báo trạng thái tương ứng;
+if (Loại đánh giá?) then ([Kiểm tra đầu vào])
+  :Phát bộ đề kiểm tra đầu vào theo cấu hình\n(bao phủ các nhóm kỹ năng);
+  |Người học|
+  :Hoàn thành và nộp bài kiểm tra đầu vào;
+  |Hệ thống|
+  :Tính điểm theo trọng số tầng độ khó\nvà áp luật cân bằng kỹ năng\n(Cross-Skill Floor);
+  :Tự động mở khóa các chủ đề nền\nđạt chuẩn và hiển thị hồ sơ năng lực;
+else ([Học vượt chủ đề])
+  :Phát bộ đề kiểm tra nhanh\ncủa chủ đề hiện tại;
+  |Người học|
+  :Hoàn thành và nộp bài học vượt;
+  |Hệ thống|
+  :Chấm điểm tổng thể bài thi;
+  if (Đạt ngưỡng vượt chủ đề?) then ([Đạt])
+    :Bỏ qua chủ đề hiện tại\nvà mở khóa thẳng chủ đề kế tiếp;
+  else ([Chưa đạt])
+    :Giữ trạng thái hiện tại và gợi ý\nhọc tiếp các bài trong chủ đề;
   endif
-else ([Chỉ xem])
 endif
 stop
 @enduml

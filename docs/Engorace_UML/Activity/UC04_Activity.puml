@@ -23,27 +23,32 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC04  Cập nhật hồ sơ và bảo mật tài khoản
+UC04 — Xem lộ trình học và tiến độ
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở phần tài khoản trong Hồ sơ;
-if (Chọn cập nhật hồ sơ?) then ([Hồ sơ])
-  :Sửa thông tin hoặc chọn ảnh rồi\nlưu;
-else ([Bảo mật])
-  |Người học|
-  :Gửi yêu cầu đổi mật khẩu, liên\nkết hoặc gỡ phương thức;
-endif
+:Mở màn hình Lộ trình (/study);
 |Hệ thống|
-:Kiểm tra yêu cầu cập nhật;
-if (Yêu cầu được chấp nhận?) then ([Có])
-  :Lưu và hiển thị kết quả;
-else ([Không])
+:Tải từng phần chặng đang học\n(scope=active) và tiến độ cá nhân;
+if (Tải thành công?) then ([Có])
+  :Hiển thị tên chủ đề hiện tại,\ncác bài học trong chủ đề, hàng rào khóa\ncuối chủ đề và lớp sương mù chủ đề sau;
+  |Người học|
+  :Chọn một bài học hoặc\nchọn Học vượt chủ đề;
   |Hệ thống|
-  :Báo lý do và giữ thông tin đã\nlưu;
+  if (Chọn Học vượt chủ đề?) then ([Có])
+    :Chuyển sang luồng kiểm tra\nhọc vượt (UC30);
+  else ([Không])
+    if (Bài được phép học?) then ([Có])
+      :Hiển thị thông tin bài\nvà nút Bắt đầu học;
+    else ([Không])
+      :Giữ trạng thái khóa\nvà gợi ý hoàn thành bài trước;
+    endif
+  endif
+else ([Không])
+  :Báo không tải được lộ trình\nvà cho thử lại;
 endif
 stop
 @enduml

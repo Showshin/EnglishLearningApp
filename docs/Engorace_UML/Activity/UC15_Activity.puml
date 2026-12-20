@@ -23,31 +23,54 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC15  Xem lại hội thoại và phản hồi luyện tập
+UC15  Đối đầu từ vựng
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Mở Lịch sử hội thoại trên
-mobile;
+:Chọn tìm đối thủ;
 |Hệ thống|
-:Tải lịch sử hội thoại cá nhân;
-if (Có hội thoại?) then ([Có])
-  :Hiển thị danh sách hội thoại;
+:Đưa người học vào hàng chờ;
+if (Hủy trước khi có đối thủ?) then ([Hủy tìm])
   |Người học|
-  :Chọn hội thoại để xem lại
-hoặc xác nhận Xóa hội thoại;
+  :Chọn dừng tìm;
   |Hệ thống|
-  if (Thao tác được chọn?) then ([Xem lại])
-    :Hiển thị tin nhắn và góp ý
-nếu có;
-  else ([Xóa])
-    :Xóa phiên và làm mới lịch sử;
+  :Rời hàng chờ;
+else ([Chờ ghép])
+  :Ghép trận khi có đối thủ;
+  while (Còn vòng và trận tiếp tục?) is ([Có])
+    :Hiển thị câu hỏi và các gợi ý;
+    if (Mất kết nối?) then ([Có])
+      :Chờ người chơi kết nối lại;
+      if (Kết nối lại đúng hạn?) then ([Có])
+        :Khôi phục trạng thái của trận;
+      else ([Không])
+        :Xử lý rời trận theo trạng thái
+và thông báo kết quả;
+        break
+      endif
+    else ([Không])
+    endif
+    |Người học|
+    :Gửi đáp án trong thời gian của
+vòng;
+    |Hệ thống|
+    :Kiểm tra đáp án nhận được;
+    if (Có người đúng trước khi
+hết giờ?) then ([Có])
+      :Công bố người đúng đầu tiên;
+    else ([Không])
+      :Kết thúc vòng mà không có người
+thắng;
+    endif
+  endwhile ([Không])
+  if (Trận kết thúc bình thường?) then ([Có])
+    :Lưu kết quả trận và hiện phần
+thưởng nếu đủ điều kiện;
+  else ([Đã rời trận])
   endif
-else ([Không])
-  :Hiển thị lịch sử trống;
 endif
 stop
 @enduml

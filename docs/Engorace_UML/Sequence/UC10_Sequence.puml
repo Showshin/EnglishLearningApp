@@ -20,60 +20,42 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC10 — Sơ đồ tuần tự Quản lý sổ từ vựng
+title UC10 — Sơ đồ tuần tự Dịch văn bản hoặc tệp Anh Việt
 
 actor "Người học" as a
-boundary "PracticeView" as p
-boundary "VideoNotebookView" as ui
-control "video.service" as v
-control "speech.controller" as sp
-database "Kho video và từ vựng\n(video.repository)" as r
-actor "Edge TTS" as t
-opt Lưu từ từ bài luyện video
-  a -> p: Chọn Lưu từ
-  p -> v: POST /vocabulary
-  activate v
-  v -> r: Lưu từ cho người học
-  activate r
-  r -->> v: Từ đã lưu
-  deactivate r
-  v -->> p: Xác nhận đã lưu
-  deactivate v
-  p -->> a: Hiển thị trạng thái đã lưu
+boundary "TranslateView" as ui
+control "translations.controller" as c
+control "translations.service" as s
+database "Kho lịch sử dịch\n(translations.repository)" as r
+actor "Dịch vụ mô hình\nvăn bản" as model
+a -> ui: Chọn chiều dịch và gửi nội dung
+alt Dịch văn bản
+  ui -> c: POST /translate
+else Dịch tệp văn bản
+  ui -> c: POST /translate/file
 end
-a -> ui: Mở Sổ từ vựng
-ui -> v: GET /vocabulary
-activate v
-v -> r: Đọc danh sách cá nhân
-activate r
-r -->> v: Danh sách từ
-deactivate r
-v -->> ui: Từ đã lưu
-deactivate v
-ui -->> a: Hiển thị sổ
-opt Người học thao tác với một từ
-  alt Nghe phát âm
-    a -> ui: Chọn nghe từ
-    ui -> sp: POST /speech/synthesize
-    activate sp
-    sp -> t: Tạo âm thanh phát âm
-    activate t
-    t -->> sp: Âm thanh nếu khả dụng
-    deactivate t
-    sp -->> ui: Âm thanh hoặc lỗi
-    deactivate sp
-    ui -->> a: Phát âm từ nếu có âm thanh
-  else Xóa từ
-    a -> ui: Chọn xóa từ
-    ui -> v: DELETE /vocabulary/{word}
-    activate v
-    v -> r: Gỡ từ khỏi sổ cá nhân
-    activate r
-    r -->> v: Kết quả xóa
-    deactivate r
-    v -->> ui: Xác nhận
-    deactivate v
-    ui -->> a: Cập nhật sổ
+c -> c: Kiểm tra nguồn, đích và nội dung\ntệp nếu có
+alt Đầu vào không hợp lệ
+  c -->> ui: Lỗi đầu vào
+  ui -->> a: Giữ nguồn nhập để sửa
+else Đầu vào hợp lệ
+  c -> s: translateText(nội dung, chiều dịch)
+  activate s
+  s -> model: Dịch nội dung
+  activate model
+  model -->> s: Bản dịch hoặc lỗi
+  deactivate model
+  alt Có bản dịch
+    s -> r: Ghi kết quả vào lịch sử
+    r -->> s: Bản dịch đã lưu
+    s -->> c: Kết quả dịch
+    c -->> ui: Bản dịch
+    ui -->> a: Hiển thị bản dịch
+  else Dịch thất bại
+    s -->> c: Lỗi dịch
+    c -->> ui: Kết quả thất bại
+    ui -->> a: Thông báo và cho thử lại
   end
+  deactivate s
 end
 @enduml

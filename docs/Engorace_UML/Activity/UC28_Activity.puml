@@ -23,32 +23,35 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC28  Tra cứu và cập nhật tài khoản
+UC28  Theo dõi và nhận thưởng nhiệm vụ
 end title
 
-|Quản trị viên|
+|Người học|
 |Hệ thống|
-|Quản trị viên|
+|Người học|
 start
-:Tìm người dùng hoặc lọc theo
-vai trò;
+:Mở mục Nhiệm vụ và phần thưởng;
 |Hệ thống|
-:Tìm các tài khoản phù hợp;
-if (Có kết quả?) then ([Có])
-  :Hiển thị danh sách tài khoản;
-  |Quản trị viên|
-  :Chọn tài khoản và gửi thông tin
-điều chỉnh;
-  |Hệ thống|
-  :Kiểm tra vai trò và dữ liệu;
-  if (Được phép cập nhật?) then ([Có])
-    :Lưu và hiển thị dữ liệu mới;
-  else ([Không])
-    :Báo lý do và giữ dữ liệu đã lưu;
+:Đọc danh sách nhiệm vụ ngày, tuần,
+tiến độ từ activity_events và trạng thái
+nhận thưởng từ economy_ledger;
+:Hiển thị tiến độ và trạng thái từng
+nhiệm vụ;
+|Người học|
+:Xem tiến độ hoặc nhấn Nhận thưởng
+cho nhiệm vụ đã đạt mục tiêu;
+|Hệ thống|
+if (Có yêu cầu nhận thưởng?) then ([Chọn nhận thưởng])
+  :Kiểm tra điều kiện hoàn thành và khóa
+chống nhận trùng trong giao dịch;
+  if (Hợp lệ và chưa nhận?) then ([Hợp lệ])
+    :Cộng RC, XP, RP vào tài khoản và ghi
+sổ cái economy_ledger;
+    :Trả số dư mới và đánh dấu đã nhận;
+  else ([Chưa đủ tiến độ hoặc đã nhận])
+    :Trả thông báo trạng thái tương ứng;
   endif
-else ([Không])
-  :Hiển thị danh sách trống và cho
-đổi bộ lọc;
+else ([Chỉ xem])
 endif
 stop
 @enduml

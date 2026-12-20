@@ -23,24 +23,25 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC24 — Quản lý nội dung lộ trình
+UC24  Quản lý danh mục vật phẩm
 end title
 
 |Quản trị viên|
 |Hệ thống|
 |Quản trị viên|
 start
-:Mở mục Nội dung học (/admin/content);
+:Mở quản lý Cửa hàng;
 |Hệ thống|
-:Hiển thị các chủ đề, bài học\nvà câu hỏi trong chủ đề;
+:Hiển thị danh mục vật phẩm;
 |Quản trị viên|
-:Chọn mục và gửi thao tác sửa,\nthêm, xóa hoặc sắp xếp câu hỏi;
+:Chọn thêm, sửa hoặc xác nhận\nxóa;
 |Hệ thống|
-:Kiểm tra dữ liệu, nhãn topic/skill\nvà quy tắc các dạng câu hỏi;
-if (Thay đổi hợp lệ?) then ([Có])
-  :Lưu thay đổi vào MariaDB\nvà làm mới cây nội dung;
+:Kiểm tra thay đổi theo quy tắc\ndanh mục;
+if (Yêu cầu hợp lệ?) then ([Có])
+  :Cập nhật danh mục và báo kết\nquả;
 else ([Không])
-  :Báo lỗi chi tiết và giữ nguyên\ndữ liệu đã lưu;
+  |Hệ thống|
+  :Báo lỗi và giữ danh mục đã lưu;
 endif
 stop
 @enduml

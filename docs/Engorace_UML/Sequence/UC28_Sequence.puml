@@ -20,37 +20,46 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC28 — Sơ đồ tuần tự Tra cứu và cập nhật tài khoản
+title UC28 — Sơ đồ tuần tự Theo dõi và nhận thưởng nhiệm vụ
 
-actor "Quản trị viên" as a
-boundary "AdminUsersPanel" as ui
-control "admin.users.service" as s
-control "admin.users.repository" as r
+actor "Người học" as a
+boundary "RewardsView" as ui
+control "gamification.service" as s
+control "gamification.repository" as r
 database "MariaDB" as db
-a -> ui: Tìm người dùng hoặc lọc vai trò
-ui -> s: GET /admin/users
+a -> ui: Mở mục Nhiệm vụ và phần thưởng
+ui -> s: GET /rewards
 activate s
-s -> r: Tìm tài khoản theo bộ lọc
+s -> r: Đọc quests, activity_events và\neconomy_ledger theo chu kỳ ngày/tuần
 activate r
-r -->> s: Danh sách kết quả
+r -> db: Truy vấn tiến độ và lịch sử nhận
+activate db
+db -->> r: Dữ liệu nhiệm vụ và chuỗi ngày
+deactivate db
+r -->> s: Tiến độ từng nhiệm vụ
 deactivate r
-s -->> ui: Tài khoản phù hợp nếu có
+s -->> ui: Danh sách nhiệm vụ ngày và tuần
 deactivate s
-ui -->> a: Hiển thị danh sách hoặc trạng thái\ntrống
-opt Có tài khoản cần sửa
-  a -> ui: Chọn tài khoản và gửi thay đổi
-  ui -> s: PATCH /admin/users/{id}
+ui -->> a: Hiển thị tiến độ và nút nhận thưởng
+opt Người học chọn nhận thưởng nhiệm vụ đã hoàn thành
+  a -> ui: Chọn Nhận thưởng
+  ui -> s: POST /rewards/quests/{code}/claim
   activate s
-  s -> r: Kiểm tra quy tắc vai trò và cập\nnhật
+  s -> r: Kiểm tra tiến độ và ghi sổ cái\ntrong transaction
   activate r
-  r -> db: Đọc và ghi thay đổi hợp lệ
+  r -> db: INSERT IGNORE economy_ledger\nvà cộng RC/XP/RP
   activate db
   db -->> r: Kết quả giao dịch
   deactivate db
-  r -->> s: Kết quả hoặc lý do từ chối
+  r -->> s: Đã cộng thưởng hoặc từ chối
   deactivate r
-  s -->> ui: Tài khoản mới hoặc lỗi nghiệp vụ
+  alt Hợp lệ và chưa nhận
+    s -->> ui: Trả phần thưởng và số dư mới
+    ui -->> a: Cập nhật ví và trạng thái đã nhận
+  else Chưa đạt mục tiêu hoặc đã nhận
+    s -->> ui: Lỗi nghiệp vụ tương ứng
+    ui -->> a: Thông báo không thể nhận thưởng
+  end
   deactivate s
-  ui -->> a: Hiển thị kết quả thao tác
 end
 @enduml

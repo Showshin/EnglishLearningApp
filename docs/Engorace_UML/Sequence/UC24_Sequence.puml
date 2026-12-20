@@ -20,42 +20,33 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC24 — Sơ đồ tuần tự Quản lý nội dung lộ trình
+title UC24 — Sơ đồ tuần tự Quản lý danh mục vật phẩm
 
 actor "Quản trị viên" as a
-boundary "AdminLessonsPanel" as ui
-control "admin.controller" as api
-control "admin.service" as s
-database "Kho dữ liệu quản trị\n(admin.repository)" as r
-a -> ui: Mở Nội dung học (/admin/content)
-ui -> api: GET /admin/content
+boundary "AdminShopPanel" as ui
+control "admin.catalog.service" as api
+database "Kho danh mục\n(admin.catalog.repository)" as r
+a -> ui: Mở quản lý Cửa hàng
+ui -> api: GET /admin/shop-items
 activate api
-api -> s: Lấy danh sách chủ đề, bài học & câu hỏi
-activate s
-s -> r: Đọc stages, lessons, questions (kèm topic/skill)
+api -> r: Đọc danh mục vật phẩm
 activate r
-r -->> s: Dữ liệu cây nội dung
+r -->> api: Danh mục
 deactivate r
-s -->> api: Cây nội dung hoàn chỉnh
-deactivate s
-api -->> ui: Các chủ đề, bài học và câu hỏi
+api -->> ui: Dữ liệu vật phẩm
 deactivate api
-ui -->> a: Hiển thị các chủ đề, bài học và câu hỏi trong chủ đề
-a -> ui: Gửi thao tác cập nhật, thêm, xóa\nhoặc gắn nhãn topic/grammar_point
-ui -> api: Gửi thay đổi qua /admin/stages|lessons|questions
-api -> api: Kiểm tra dữ liệu đầu vào
-api -> s: Áp dụng nghiệp vụ cho mục được chọn
-alt Thay đổi hợp lệ
-  s -> r: Lưu thay đổi vào MariaDB
+ui -->> a: Hiển thị danh mục
+a -> ui: Chọn thêm, sửa hoặc xác nhận xóa
+ui -> api: Gửi thao tác trên /admin/shop-items
+alt Yêu cầu được chấp nhận
+  api -> r: Lưu thay đổi vật phẩm
   activate r
-  r -->> s: Kết quả cập nhật
+  r -->> api: Kết quả cập nhật
   deactivate r
-  s -->> api: Dữ liệu đã lưu
   api -->> ui: Xác nhận
-  ui -->> a: Cập nhật cây nội dung
-else Vi phạm dữ liệu hoặc quy tắc nội dung
-  s -->> api: Lý do từ chối
-  api -->> ui: Lỗi nghiệp vụ
-  ui -->> a: Hiển thị lý do
+  ui -->> a: Làm mới danh mục
+else Mã trùng hoặc cấu hình không hợp lệ
+  api -->> ui: Lỗi dữ liệu
+  ui -->> a: Hiển thị lỗi và giữ danh mục cũ
 end
 @enduml

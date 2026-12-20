@@ -20,47 +20,53 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC21 — Sơ đồ tuần tự Ôn tập các mục đến hạn
+title UC21 — Sơ đồ tuần tự Đặt và quản lý nhắc học
 
 actor "Người học" as a
-boundary "ReviewLauncher" as ui
-boundary "ReviewSession" as sess
-control "analytics.controller" as api
-control "review.service" as s
-database "Kho mục ôn tập\n(review.repository)" as r
-a -> ui: Chọn Ôn tập
-ui -> api: GET /review
-activate api
-api -> s: getQueue()
-activate s
-s -> r: Đọc các mục đến hạn
-activate r
-r -->> s: Danh sách ôn
-deactivate r
-s -->> api: Hàng đợi ôn
-deactivate s
-api -->> ui: Danh sách hoặc lỗi tải
-deactivate api
-alt Có mục đến hạn
-  ui -> sess: Mở phiên với các mục đã tải
-  loop Còn mục trong phiên
-    a -> sess: Gửi đáp án
-    sess -> api: POST /review/items/{id}/answer
-    activate api
-    api -> s: Chấm đáp án và tính lịch mới
-    activate s
-    s -> r: Ghi kết quả và lần ôn tiếp theo
+boundary "VoiceOrb" as ui
+control "buddy.service" as b
+control "reminders.service" as rem
+database "Kho nhắc học\n(reminders.repository)" as r
+a -> ui: Yêu cầu nhắc học
+ref over a, ui : UC13 Hỏi đáp với Bác Turbo
+alt Cần làm rõ thời điểm
+  ui -->> a: Hỏi lại thời điểm nhắc
+else Có đề xuất lời nhắc
+  ui -->> a: Hiển thị đề xuất và nút xác nhận
+  opt Người học xác nhận
+    a -> ui: Xác nhận lời nhắc
+    ui -> b: POST /buddy/reminder-suggestion
+    activate b
+    b -> rem: Tạo lời nhắc đã xác nhận
+    activate rem
+    rem -> r: Lưu lời nhắc cá nhân
     activate r
-    r -->> s: Mục đã cập nhật
+    r -->> rem: Kết quả lưu
     deactivate r
-    s -->> api: Đúng hoặc sai và lịch mới
-    deactivate s
-    api -->> sess: Phản hồi
-    deactivate api
-    sess -->> a: Hiển thị kết quả từng mục
+    rem -->> b: Lời nhắc hoặc lỗi
+    deactivate rem
+    b -->> ui: Kết quả
+    deactivate b
+    ui -->> a: Cập nhật danh sách hoặc báo lỗi
   end
-  sess -->> a: Hiển thị kết quả phiên
-else Chưa đến hạn hoặc tải thất bại
-  ui -->> a: Hiển thị trạng thái tương ứng
+end
+opt Mở mục Nhắc học
+  a -> ui: Xem danh sách nhắc
+  ui -> rem: GET /reminders
+  activate rem
+  rem -->> ui: Danh sách
+  deactivate rem
+  opt Bỏ một lời nhắc
+    a -> ui: Chọn bỏ nhắc
+    ui -> rem: DELETE /reminders/{id}
+    activate rem
+    rem -> r: Ghi trạng thái đã bỏ
+    activate r
+    r -->> rem: Kết quả
+    deactivate r
+    rem -->> ui: Xác nhận
+    deactivate rem
+  end
+  ui -->> a: Hiển thị danh sách hiện tại
 end
 @enduml

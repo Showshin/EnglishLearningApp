@@ -20,29 +20,42 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC20 — Sơ đồ tuần tự Luyện thử video công khai
+title UC20 — Sơ đồ tuần tự Mua và trang bị vật phẩm trong Gara
 
-actor "Khách" as a
-boundary "DemoVideoPanel" as ui
-control "video.controller" as api
-database "Kho video và từ vựng\n(video.repository)" as r
-a -> ui: Mở phần luyện thử
-ui -> api: GET /demo/video
-api -> r: Tìm video mẫu và các đoạn xem thử\nqua video.service
+actor "Người học" as a
+boundary "GaraShop" as ui
+control "gamification.service" as s
+control "gamification.repository" as r
+database "MariaDB" as db
+a -> ui: Mở Gara
+ui -> s: GET /shop
+activate s
+s -> r: Đọc danh mục, số dư và quyền sở hữu
 activate r
-r -->> api: Dữ liệu mẫu nếu có
+r -->> s: Dữ liệu Gara
 deactivate r
-alt Có video mẫu
-  api -->> ui: Video và các đoạn xem thử
-  ui -->> a: Mở bài luyện thử
-  loop Các đoạn mẫu
-    a -> ui: Nghe rồi gửi phần gõ lại
-    ui -> ui: Đối chiếu phụ đề trong PracticeView
-    ui -->> a: Hiển thị kết quả đoạn
-  end
-  ui -->> a: Mời đăng ký khi hết phần thử
-else Không tải được video mẫu
-  api -->> ui: Không khả dụng hoặc lỗi
-  ui -->> a: Hiển thị trạng thái phù hợp
+s -->> ui: Danh mục và điều kiện
+deactivate s
+ui -->> a: Hiển thị cửa hàng
+alt Mua vật phẩm
+  a -> ui: Chọn mua
+  ui -> s: POST /shop/items/{id}/purchase
+  s -> r: Kiểm tra điều kiện và thanh toán\nnếu đủ
+  activate r
+  r -> db: Cập nhật số dư và cấp vật phẩm\ntrong giao dịch
+  activate db
+  db -->> r: Trạng thái giao dịch
+  deactivate db
+  r -->> s: Số dư mới hoặc lý do từ chối
+  deactivate r
+else Trang bị hoặc gỡ vật phẩm trang trí
+  a -> ui: Chọn Trang bị hoặc Gỡ
+  ui -> s: Gửi yêu cầu thay đổi trang bị
+  s -> r: Kiểm tra quyền sở hữu và cập nhật\nvị trí
+  activate r
+  r -->> s: Trạng thái trang bị
+  deactivate r
 end
+s -->> ui: Kết quả hoặc lý do từ chối
+ui -->> a: Cập nhật Gara hoặc hiển thị thông\nbáo
 @enduml

@@ -23,25 +23,26 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC27  Quản lý từ vựng Đấu trường
+UC27  Xem thống kê vận hành
 end title
 
 |Quản trị viên|
 |Hệ thống|
 |Quản trị viên|
 start
-:Mở quản lý Đấu trường;
+:Chọn mục thống kê hoặc khoảng\nthời gian;
 |Hệ thống|
-:Hiển thị danh sách từ vựng;
-|Quản trị viên|
-:Thêm, sửa hoặc xác nhận xóa từ;
-|Hệ thống|
-:Kiểm tra dữ liệu và trùng lặp\nkhi áp dụng;
-if (Yêu cầu hợp lệ?) then ([Có])
-  :Lưu và cập nhật danh sách từ;
+:Tải và tổng hợp số liệu;
+if (Tải thành công?) then ([Có])
+  if (Có dữ liệu phù hợp?) then ([Có])
+    :Hiển thị chỉ số, biểu đồ hoặc\ndanh sách;
+  else ([Không])
+    |Hệ thống|
+    :Hiển thị trạng thái trống;
+  endif
 else ([Không])
   |Hệ thống|
-  :Báo lỗi và giữ dữ liệu đã lưu;
+  :Báo lỗi và cho tải lại;
 endif
 stop
 @enduml

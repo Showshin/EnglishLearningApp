@@ -20,38 +20,81 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC05 — Sơ đồ tuần tự Xem lộ trình học và tiến độ
+title UC05 — Sơ đồ tuần tự Làm bài học thích nghi (BKT · HLR · NLP) và nhận kết quả
 
 actor "Người học" as a
-boundary "Lộ trình\n(RouteMapCard)" as ui
-control "learning.controller" as api
-control "learning.service" as s
-database "Kho lộ trình và tiến độ\n(learning.repository)" as r
-a -> ui: Mở màn hình Lộ trình (/study)
-ui -> api: GET /progress?scope=active
-activate api
-api -> s: getUserProgress(userId, activeScope)
-activate s
-s -> r: Đọc các bài học của chủ đề hiện tại,\ntiến độ và trạng thái mở khóa lộ trình
+boundary "LessonPlayer" as ui
+control "learning.service" as learn
+control "AI Ba Chiều\n(BKT · HLR · NLP)" as ai3d
+control "speech.controller" as speech
+database "MariaDB\n(learning.repository)" as r
+actor "AssemblyAI" as stt
+a -> ui: Bắt đầu bài đã mở
+ui -> learn: GET /lessons/{id}/questions
+activate learn
+learn -> r: Đọc câu hỏi trong chủ đề & lịch sử trả lời
 activate r
-r -->> s: Dữ liệu từng phần hoặc lỗi
+r -->> learn: Kho câu hỏi (kèm topic/grammar_point) & lịch sử
 deactivate r
-s -->> api: Danh sách bài hiện hành & mốc cổng
-deactivate s
-api -->> ui: Chủ đề hiện tại, các bài học & trạng thái khóa
-deactivate api
-alt Tải dữ liệu thành công
-  ui -> ui: Dựng bản đồ các bài học, hàng rào cuối chủ đề\nvà lớp sương mù cho chủ đề chưa mở
-  ui -->> a: Hiển thị tên chủ đề hiện tại & tiến độ
-  a -> ui: Chọn một bài học hoặc Học vượt chủ đề
-  alt Chọn Học vượt chủ đề
-    ui -->> a: Mở hộp thoại Học vượt chủ đề (UC32)
-  else Bài được phép học
-    ui -->> a: Hiện thông tin bài và nút Bắt đầu
-  else Bài còn khóa
-    ui -->> a: Giữ trạng thái khóa
+learn -> ai3d: composeAdaptiveLesson(BKT, HLR, NLP)
+activate ai3d
+ai3d -->> learn: Bộ câu hỏi thích nghi (đổi dạng, tag ↺ ÔN LẠI)
+deactivate ai3d
+learn -->> ui: Bộ câu hỏi thích nghi
+deactivate learn
+ui -->> a: Mở lượt học (hiện chip ↺ ÔN LẠI nếu có)
+loop Còn câu và còn tim
+  a -> ui: Nhập đáp án hoặc thu âm
+  opt Chọn thu âm cho câu nói
+    ui -> speech: Gửi bản thu
+    activate speech
+    speech -> stt: Nhận dạng giọng nói
+    activate stt
+    stt -->> speech: Bản chép lời hoặc NO_SPEECH
+    deactivate stt
+    speech -->> ui: Trả bản chép lời & căn chỉnh LCS
+    deactivate speech
   end
-else Tải dữ liệu thất bại
-  ui -->> a: Thông báo không tải được lộ trình
+  alt Có đáp án hoặc bản chép lời
+    ui -> learn: POST /lessons/{id}/questions/{qid}/check
+    activate learn
+    learn -> r: Ghi sự kiện vào learning_answer_attempts
+    activate r
+    r -->> learn: Đã lưu lượt trả lời
+    deactivate r
+    opt Đáp án sai
+      learn -> ai3d: diagnoseSubmittedError() (NLP chẩn đoán lỗi)
+      activate ai3d
+      ai3d -->> learn: Mã lỗi gốc & gợi ý sửa lỗi tiếng Việt
+      deactivate ai3d
+    end
+    learn -->> ui: Kết quả chấm & gợi ý lỗi NLP
+    deactivate learn
+    alt Đáp án đúng
+      ui -->> a: Báo đúng và chuyển câu
+    else Đáp án sai
+      ui -->> a: Báo sai, hiện gợi ý NLP và trừ tim
+    end
+  else Bản thu không có lời
+    ui -->> a: Yêu cầu thu lại, giữ nguyên số tim
+  end
+end
+alt Đã làm hết câu
+  a -> ui: Tiếp tục đến kết quả
+  ui -> learn: POST /lessons/{id}/complete
+  activate learn
+  learn -> r: Kiểm tra bài, ghi user_adaptive_decisions\nvà cộng XP / RC / RP
+  activate r
+  r -->> learn: Tiến độ & phần thưởng
+  deactivate r
+  learn -->> ui: Kết quả toàn bài
+  deactivate learn
+  alt Hoàn thành bài
+    ui -->> a: Hiển thị tiến độ và thưởng phù hợp
+  else Cần làm lại
+    ui -->> a: Cho thử lại và giữ tiến độ cũ
+  end
+else Hết tim
+  ui -->> a: Kết thúc lượt và cho thử lại
 end
 @enduml

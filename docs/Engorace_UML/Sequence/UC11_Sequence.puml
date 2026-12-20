@@ -20,42 +20,28 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC11 — Sơ đồ tuần tự Dịch văn bản hoặc tệp Anh Việt
+title UC11 — Sơ đồ tuần tự Tra cứu nghĩa của một từ
 
 actor "Người học" as a
-boundary "TranslateView" as ui
-control "translations.controller" as c
-control "translations.service" as s
+boundary "PracticeView" as ui
+control "translations.service" as v
 database "Kho lịch sử dịch\n(translations.repository)" as r
-actor "Dịch vụ mô hình\nvăn bản" as model
-a -> ui: Chọn chiều dịch và gửi nội dung
-alt Dịch văn bản
-  ui -> c: POST /translate
-else Dịch tệp văn bản
-  ui -> c: POST /translate/file
-end
-c -> c: Kiểm tra nguồn, đích và nội dung\ntệp nếu có
-alt Đầu vào không hợp lệ
-  c -->> ui: Lỗi đầu vào
-  ui -->> a: Giữ nguồn nhập để sửa
-else Đầu vào hợp lệ
-  c -> s: translateText(nội dung, chiều dịch)
-  activate s
-  s -> model: Dịch nội dung
-  activate model
-  model -->> s: Bản dịch hoặc lỗi
-  deactivate model
-  alt Có bản dịch
-    s -> r: Ghi kết quả vào lịch sử
-    r -->> s: Bản dịch đã lưu
-    s -->> c: Kết quả dịch
-    c -->> ui: Bản dịch
-    ui -->> a: Hiển thị bản dịch
-  else Dịch thất bại
-    s -->> c: Lỗi dịch
-    c -->> ui: Kết quả thất bại
-    ui -->> a: Thông báo và cho thử lại
-  end
-  deactivate s
+actor "Dịch vụ mô hình\nvăn bản" as m
+a -> ui: Chọn từ trong phụ đề
+ui -> v: POST /translate với từ tiếng Anh
+v -> m: Dịch một từ và lấy thông tin đi kèm
+activate m
+m -->> v: Dữ liệu từ hoặc lỗi
+deactivate m
+alt Có kết quả
+  v -> r: Lưu lượt dịch
+  activate r
+  r -->> v: Xác nhận
+  deactivate r
+  v -->> ui: Nghĩa và mục từ khả dụng
+  ui -->> a: Mở nội dung tra cứu
+else Tra cứu thất bại
+  v -->> ui: Lỗi dịch
+  ui -->> a: Báo không tra được từ
 end
 @enduml

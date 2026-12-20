@@ -23,33 +23,36 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC10  Quản lý sổ từ vựng
+UC10  Dịch văn bản hoặc tệp Anh Việt
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-if (Muốn lưu từ đang tra?) then ([Lưu từ])
-  :Chọn Lưu từ trong video;
-  |Hệ thống|
-  :Thêm từ vào Sổ từ vựng;
-else ([Mở sổ ngay])
+:Mở mục Dịch và chọn chiều dịch;
+|Hệ thống|
+:Hiển thị nguồn nhập;
+|Người học|
+if (Dùng nguồn nào?) then ([Văn bản])
+  :Nhập văn bản và chọn Dịch;
+else ([Tệp])
+  |Người học|
+  :Chọn tệp văn bản và yêu cầu\ndịch;
 endif
-|Người học|
-:Mở Sổ từ vựng;
 |Hệ thống|
-:Hiển thị danh sách từ đã lưu;
-|Người học|
-:Xem danh sách hoặc chọn thao tác
-trên một từ (Phát âm / Xóa từ);
-|Hệ thống|
-if (Có thao tác với từ?) then ([Nghe phát âm])
-  :Phát âm từ khi khả dụng;
-elseif (Xóa từ?) then ([Xóa từ])
-  :Xóa từ và cập nhật danh sách
-đã lưu;
-else ([Chỉ xem sổ])
+:Kiểm tra nội dung nhận được;
+if (Đầu vào hợp lệ?) then ([Có])
+  :Thực hiện dịch;
+  if (Có bản dịch?) then ([Có])
+    :Lưu và hiển thị bản dịch;
+  else ([Không])
+    |Hệ thống|
+    :Báo lỗi và cho thử lại;
+  endif
+else ([Không])
+  |Hệ thống|
+  :Báo lỗi đầu vào và giữ nội dung\nđã nhập;
 endif
 stop
 @enduml

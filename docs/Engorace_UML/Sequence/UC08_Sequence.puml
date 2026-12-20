@@ -20,56 +20,41 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC08 — Sơ đồ tuần tự Luyện nghe và nói theo video
+title UC08 — Sơ đồ tuần tự Quản lý video YouTube cá nhân
 
 actor "Người học" as a
-boundary "PracticeView" as ui
+boundary "VideoLearningView" as ui
 control "video.service" as v
-control "speech.controller" as sp
 database "Kho video và từ vựng\n(video.repository)" as r
-actor "AssemblyAI" as stt
-a -> ui: Mở video đã chọn
-ui -> v: GET /videos/{id}
-v -> r: Đọc video, phụ đề và tiến độ theo\nquyền truy cập
-activate r
-r -->> v: Thông tin video hoặc không tìm thấy
-deactivate r
-alt Video truy cập được
-  v -->> ui: Video, đoạn luyện và tiến độ
-  ui -->> a: Mở bài luyện
-  loop Đoạn người học muốn luyện
-    a -> ui: Nghe đoạn rồi gõ lại
-    ui -> ui: So sánh văn bản với phụ đề
-    ui -->> a: Hiển thị kết quả và phần cần sửa
-    opt Chọn tra từ trong phụ đề
-      ref over a, ui : UC12 Tra cứu nghĩa của một từ
+actor "YouTube" as yt
+a -> ui: Chọn thao tác trong thư viện
+alt Thêm video
+  ui -> v: POST /videos/import
+  v -> r: Tra video trùng và số lượng đã nhập
+  activate r
+  r -->> v: Trạng thái kiểm tra
+  deactivate r
+  alt Liên kết và hạn mức hợp lệ
+    v -> yt: Lấy thông tin và phụ đề tiếng Anh
+    activate yt
+    yt -->> v: Nội dung nguồn hoặc lỗi
+    deactivate yt
+    opt Nguồn phù hợp
+      v -> v: Chia phụ đề thành đoạn luyện
+      v -> r: Lưu video và các đoạn
+      activate r
+      r -->> v: Video đã lưu
+      deactivate r
     end
-    opt Chọn luyện nói theo đoạn
-      a -> ui: Thu âm câu mẫu
-      ui -> sp: POST /speech/practice
-      sp -> stt: Nhận dạng bản thu
-      activate stt
-      stt -->> sp: Bản chép lời và mốc từ nếu có
-      deactivate stt
-      alt Nhận dạng thành công
-        sp -->> ui: Độ khớp và nhịp nói nếu có
-        ui -->> a: Hiển thị phản hồi luyện nói
-      else Không nhận dạng được
-        sp -->> ui: Lỗi nhận dạng
-        ui -->> a: Cho thu lại khi có thể
-      end
-    end
-    ui -> v: Đồng bộ tiến độ xem
-    activate v
-    v -> r: Lưu tiến độ và xét hoàn thành
-    activate r
-    r -->> v: Tiến độ và trạng thái hoàn thành
-    deactivate r
-    v -->> ui: Kết quả đồng bộ
-    deactivate v
   end
-else Video không truy cập được
-  v -->> ui: Video không khả dụng
-  ui -->> a: Báo không mở được video
+else Gỡ video đã nhập
+  a -> ui: Xác nhận gỡ video
+  ui -> v: DELETE /videos/{id}
+  v -> r: Gỡ video theo quyền sở hữu
+  activate r
+  r -->> v: Trạng thái gỡ
+  deactivate r
 end
+v -->> ui: Kết quả thao tác hoặc lỗi
+ui -->> a: Cập nhật thư viện hoặc báo lý do
 @enduml

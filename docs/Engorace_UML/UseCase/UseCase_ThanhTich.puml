@@ -28,16 +28,16 @@ title Use case Engorace  Thi đấu và thành tích
 actor "Người học" as n
 
 rectangle "Engorace" {
-  usecase "UC16\nĐối đầu từ vựng" as UC16
-  usecase "UC17\nXem bảng XP và giải đấu tuần" as UC17
-  usecase "UC18\nXem hồ sơ và thành tích cá\nnhân" as UC18
-  usecase "UC22\nMua và trang bị vật phẩm\ntrong Gara" as UC22
-  usecase "UC30\nTheo dõi và nhận thưởng\nnhiệm vụ" as UC30
+  usecase "UC15\nĐối đầu từ vựng" as UC15
+  usecase "UC16\nXem bảng XP và giải đấu tuần" as UC16
+  usecase "UC17\nXem hồ sơ và thành tích cá\nnhân" as UC17
+  usecase "UC20\nMua và trang bị vật phẩm\ntrong Gara" as UC20
+  usecase "UC28\nTheo dõi và nhận thưởng\nnhiệm vụ" as UC28
 }
 
+n -- UC15
 n -- UC16
 n -- UC17
-n -- UC18
-n -- UC22
-n -- UC30
+n -- UC20
+n -- UC28
 @enduml

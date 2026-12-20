@@ -23,45 +23,35 @@ skinparam ConditionEndStyle diamond
 
 title
 Sơ đồ hoạt động (Activity Diagram)
-UC08  Luyện nghe và nói theo video
+UC08  Quản lý video YouTube cá nhân
 end title
 
 |Người học|
 |Hệ thống|
 |Người học|
 start
-:Chọn video trong thư viện;
+:Mở thư viện video;
+:Chọn thao tác (Thêm liên kết
+YouTube hoặc Gỡ video đã nhập);
 |Hệ thống|
-:Tải video và tiến độ đã lưu;
-if (Mở được video?) then ([Có])
-  :Hiển thị các đoạn luyện;
-  while (Còn đoạn muốn luyện?) is ([Có])
-    |Người học|
-    :Nghe và gõ lại đoạn đã chọn
-(kèm tùy chọn tra từ / luyện nói);
-    |Hệ thống|
-    :Đối chiếu phụ đề;
-    if (Phần gõ khớp?) then ([Có])
-      :Hiển thị kết quả đúng;
-    else ([Chưa khớp])
-      :Chỉ phần cần sửa và cho luyện
-lại;
+if (Thao tác được chọn?) then ([Thêm video])
+  :Kiểm tra liên kết, video trùng
+và hạn mức;
+  if (Yêu cầu hợp lệ?) then ([Có])
+    :Lấy phụ đề tiếng Anh và chuẩn
+bị các đoạn luyện;
+    if (Phụ đề dùng được?) then ([Có])
+      :Lưu video và hiển thị trong thư
+viện;
+    else ([Không])
+      :Báo không nhập được video;
     endif
-    if (Người học tra từ trong phụ đề?) then ([Tra từ])
-      :Hiển thị nghĩa theo UC12 nếu
-tra được;
-    else ([Bỏ qua])
-    endif
-    if (Người học thu âm luyện nói?) then ([Có])
-      :Đối chiếu lời đọc và hiển thị
-phản hồi;
-    else ([Tiếp tục luyện nghe])
-    endif
-    :Lưu tiến độ xem và cập nhật
-hoàn thành khi đủ điều kiện;
-  endwhile ([Không])
-else ([Không])
-  :Báo không mở được video;
+  else ([Không])
+    :Báo lý do và giữ thư viện cũ;
+  endif
+else ([Gỡ video đã nhập])
+  :Kiểm tra quyền và cập nhật thư
+viện hoặc báo lỗi;
 endif
 stop
 @enduml

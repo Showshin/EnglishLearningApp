@@ -20,30 +20,56 @@ skinparam sequence {
   GroupHeaderFontColor #151B20
 }
 
-title UC07 — Sơ đồ tuần tự Xem kế hoạch học tập cá nhân
+title UC07 — Sơ đồ tuần tự Luyện nghe và nói theo video
 
 actor "Người học" as a
-boundary "BacTurboAssistant" as ui
-control "ai.service" as ai
-database "Kho dữ liệu trợ lý\n(ai.repository)" as r
-actor "Dịch vụ mô hình\nvăn bản" as llm
-a -> ui: Mở tab Kế hoạch
-ui -> ai: GET /ai/study-plan
-activate ai
-ai -> r: Đọc tiến độ và ngữ cảnh học tập
+boundary "PracticeView" as ui
+control "video.service" as v
+control "speech.controller" as sp
+database "Kho video và từ vựng\n(video.repository)" as r
+actor "AssemblyAI" as stt
+a -> ui: Mở video đã chọn
+ui -> v: GET /videos/{id}
+v -> r: Đọc video, phụ đề và tiến độ theo\nquyền truy cập
 activate r
-r -->> ai: Dữ liệu học tập
+r -->> v: Thông tin video hoặc không tìm thấy
 deactivate r
-ai -> ai: Lập các việc học theo quy tắc
-opt Tạo ghi chú bổ sung
-  ai -> llm: Yêu cầu ghi chú cho kế hoạch
-  activate llm
-  llm -->> ai: Ghi chú nếu có
-  deactivate llm
+alt Video truy cập được
+  v -->> ui: Video, đoạn luyện và tiến độ
+  ui -->> a: Mở bài luyện
+  loop Đoạn người học muốn luyện
+    a -> ui: Nghe đoạn rồi gõ lại
+    ui -> ui: So sánh văn bản với phụ đề
+    ui -->> a: Hiển thị kết quả và phần cần sửa
+    opt Chọn tra từ trong phụ đề
+      ref over a, ui : UC11 Tra cứu nghĩa của một từ
+    end
+    opt Chọn luyện nói theo đoạn
+      a -> ui: Thu âm câu mẫu
+      ui -> sp: POST /speech/practice
+      sp -> stt: Nhận dạng bản thu
+      activate stt
+      stt -->> sp: Bản chép lời và mốc từ nếu có
+      deactivate stt
+      alt Nhận dạng thành công
+        sp -->> ui: Độ khớp và nhịp nói nếu có
+        ui -->> a: Hiển thị phản hồi luyện nói
+      else Không nhận dạng được
+        sp -->> ui: Lỗi nhận dạng
+        ui -->> a: Cho thu lại khi có thể
+      end
+    end
+    ui -> v: Đồng bộ tiến độ xem
+    activate v
+    v -> r: Lưu tiến độ và xét hoàn thành
+    activate r
+    r -->> v: Tiến độ và trạng thái hoàn thành
+    deactivate r
+    v -->> ui: Kết quả đồng bộ
+    deactivate v
+  end
+else Video không truy cập được
+  v -->> ui: Video không khả dụng
+  ui -->> a: Báo không mở được video
 end
-ai -->> ui: Kế hoạch và ghi chú nếu có
-deactivate ai
-ui -->> a: Hiển thị các việc học
-a -> ui: Chọn một việc
-ui -->> a: Mở hoạt động tương ứng
 @enduml
