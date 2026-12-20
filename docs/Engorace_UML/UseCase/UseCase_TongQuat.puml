@@ -1,11 +1,12 @@
 @startuml
-' Sơ đồ Use Case tổng quát Engorace — 3 tác nhân duy nhất, 33 Use Cases
+' Sơ đồ Use Case tổng quát Engorace — 4 tác nhân (Khách, Người học, Quản trị viên, Hệ thống AI), 33 Use Cases
 ' Các chức năng yêu cầu xác thực đều <<include>> UC02 (Đăng nhập hệ thống)
 ' Ngoại trừ UC01 (Đăng ký), UC20 (Luyện thử video công khai), UC19 (Đổi giao diện & ngôn ngữ)
 
 actor "Khách" as Khach
 actor "Người học" as NguoiHoc
 actor "Quản trị viên" as QuanTri
+actor "Hệ thống AI" as HeThongAI <<system>>
 
 rectangle "Hệ thống học tiếng Anh trực tuyến Engorace" {
   usecase "UC01\nĐăng ký tài khoản qua email" as UC01
@@ -118,4 +119,15 @@ UC33 ..> UC02 : <<include>>
 ' Quan hệ <<extend>> nội bộ
 UC12 ..> UC08 : <<extend>>
 
+
+' Quan hệ tác nhân Hệ thống AI (BKT · HLR · NLP · LLM · STT/TTS)
+UC06 -- HeThongAI
+UC21 -- HeThongAI
+UC08 -- HeThongAI
+UC11 -- HeThongAI
+UC12 -- HeThongAI
+UC07 -- HeThongAI
+UC14 -- HeThongAI
+UC32 -- HeThongAI
+UC33 -- HeThongAI
 @enduml
