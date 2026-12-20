@@ -40,7 +40,9 @@ export interface StudyStats {
   totalLessons: number;
   completedLessons: number;
   completedLessonIds: number[];
-  lessons: Array<{ id: number; title: string; topic: string; stageTitle: string }>;
+  unlockedStageIds?: number[];
+  completedStageIds?: number[];
+  lessons: Array<{ id: number; stageId?: number; title: string; topic: string; stageTitle: string }>;
   videoCatalog: VideoCatalogEntry[];
   ownedVideoCatalog?: VideoCatalogEntry[];
   lessonHistory?: LessonHistoryEntry[];
@@ -90,9 +92,14 @@ interface CountDbRow extends RowDataPacket {
 }
 interface LessonDbRow extends RowDataPacket {
   id: number;
+  stage_id: number;
   title: string;
   topic: string;
   stage_title: string;
+}
+interface StageProgressLiteRow extends RowDataPacket {
+  stage_id: number;
+  status: 'locked' | 'unlocked' | 'in_progress' | 'completed';
 }
 interface IdDbRow extends RowDataPacket { id: number; }
 interface VideoCatalogDbRow extends RowDataPacket {
@@ -144,7 +151,7 @@ export async function getBuddyVideoLibraries(userId: number) {
 }
 
 export async function getStudyStats(userId: number, libraries = getBuddyVideoLibraries(userId)): Promise<StudyStats> {
-  const [countRows, lessonRows, completedRows, videoLibraries, historyRows] = await Promise.all([
+  const [countRows, lessonRows, completedRows, videoLibraries, historyRows, stageRows] = await Promise.all([
     pool.execute<CountDbRow[]>(
       `SELECT
          (SELECT COUNT(*) FROM lessons l WHERE ${playableLesson}) AS total_lessons,
@@ -167,7 +174,7 @@ export async function getStudyStats(userId: number, libraries = getBuddyVideoLib
       [userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId],
     ),
     pool.execute<LessonDbRow[]>(
-      `SELECT l.id, l.title, l.topic, s.title AS stage_title
+      `SELECT l.id, l.stage_id, l.title, l.topic, s.title AS stage_title
        FROM lessons l JOIN stages s ON s.id = l.stage_id
        WHERE ${playableLesson}
        ORDER BY s.sort_order, l.sort_order, l.id`,
@@ -184,6 +191,10 @@ export async function getStudyStats(userId: number, libraries = getBuddyVideoLib
        ORDER BY p.updated_at DESC, p.id DESC`,
       [userId],
     ),
+    pool.execute<StageProgressLiteRow[]>(
+      `SELECT stage_id, status FROM user_stage_progress WHERE user_id = ?`,
+      [userId],
+    ).catch(() => [[] as StageProgressLiteRow[]] as const),
   ]);
 
   const counts: CountDbRow | undefined = countRows[0][0];
@@ -197,16 +208,29 @@ export async function getStudyStats(userId: number, libraries = getBuddyVideoLib
   }));
   const nextVideo = videoCatalog.find(({ completed }) => !completed);
   const num = (value: unknown): number => Number(value ?? 0);
+  const unlockedStageIds = stageRows[0]
+    .filter((r) => r.status !== 'locked')
+    .map((r) => Number(r.stage_id));
+  const completedStageIds = stageRows[0]
+    .filter((r) => r.status === 'completed')
+    .map((r) => Number(r.stage_id));
+  const firstStageId = lessonList[0]?.stage_id ? Number(lessonList[0].stage_id) : null;
+  if (firstStageId !== null && !unlockedStageIds.includes(firstStageId)) {
+    unlockedStageIds.unshift(firstStageId);
+  }
   return {
     totalLessons: num(counts?.total_lessons),
     completedLessons: num(counts?.completed_lessons),
     completedLessonIds: completedList.map((row) => row.id),
+    unlockedStageIds,
+    completedStageIds,
     videoCatalog,
     ownedVideoCatalog,
     lessonHistory,
     daysSinceStudy: counts?.days_since_study == null ? null : Number(counts.days_since_study),
     lessons: lessonList.map((row) => ({
       id: row.id,
+      stageId: Number(row.stage_id),
       title: row.title,
       topic: row.topic,
       stageTitle: row.stage_title,

@@ -2,6 +2,10 @@ import { HttpError } from '../../middleware/error-handler';
 import { logger } from '../../utils/logger';
 import { getCounts as getReviewCounts } from '../analytics/review.repository';
 import { getLeague, getShop, getWallet } from '../gamification/gamification.service';
+import { getUserProfile, upsertUserProfile } from '../placement/placement.repository';
+import type { LearningGoal, UpdateProfileInput } from '../placement/placement.types';
+import { getStageMasteryMapForUser } from '../learning/learning.service';
+import type { CefrLevel, QuestionSkill } from '../stage-tests/stage-tests.types';
 import { parseBuddyCommand } from './ai.commands';
 import {
   buildBuddyTurnContext, createBuddyCatalogueReads, matchShopItem, resolveBuddyRank,
@@ -429,17 +433,27 @@ export async function getStudyPlan(
   signal?: AbortSignal,
   onPlan?: (plan: StudyPlan) => void,
 ): Promise<StudyPlan> {
-  const [learner, stats] = await Promise.all([
+  const [learner, stats, profile, masteryMap] = await Promise.all([
     repository.getStudyLearnerContext(userId),
     repository.getStudyStats(userId),
+    getUserProfile(userId),
+    getStageMasteryMapForUser(userId),
   ]);
   signal?.throwIfAborted();
   const snapshot = toStudySnapshot(learner, stats);
-  const steps = buildStudyPlan(snapshot, stats);
+  const nextLessonEntry = snapshot.nextLesson
+    ? stats.lessons.find((l) => l.id === snapshot.nextLesson?.id)
+    : undefined;
+  const activeStageMastery = nextLessonEntry?.stageId
+    ? masteryMap.get(nextLessonEntry.stageId) ?? null
+    : null;
+  const steps = buildStudyPlan(snapshot, stats, { profile, activeStageMastery });
   const note = getPlanNote(userId, snapshot, steps);
-  if (note.expiresAt === null) onPlan?.({ snapshot, steps, aiNote: null, generatedAt: new Date().toISOString() });
+  if (note.expiresAt === null) {
+    onPlan?.({ snapshot, steps, aiNote: null, profile, generatedAt: new Date().toISOString() });
+  }
   const aiNote = await note.result;
-  return { snapshot, steps, aiNote, generatedAt: new Date().toISOString() };
+  return { snapshot, steps, aiNote, profile, generatedAt: new Date().toISOString() };
 }
 
 export async function sendMessage(
@@ -646,7 +660,67 @@ export async function askBuddy(
 
 type DirectBuddyReply = {
   reply: AiReply;
-  path: 'compound' | 'reminder' | 'navigation' | 'wallet' | 'video' | 'shop' | 'review' | 'notebook' | 'recommendation';
+  path: 'compound' | 'reminder' | 'navigation' | 'wallet' | 'video' | 'shop' | 'review' | 'notebook' | 'recommendation' | 'profile';
+};
+
+export function parseProfileUpdateRequest(message: string): UpdateProfileInput | null {
+  const norm = normalizeDestination(message);
+  const isProfileIntent = /\b(doi muc tieu|cap nhat muc tieu|dat muc tieu|chuyen muc tieu|thay doi lo trinh|dieu chinh lo trinh|change (?:my )?goal|update (?:my )?goal|set (?:my )?goal|switch (?:my )?goal)\b/.test(norm)
+    || (/\b(muc tieu|goal|uu tien|focus on|target)\b/.test(norm)
+      && /\b(tren lop|truong|school|vui|choi|fun|giao tiep|communication|co ban|general|a1|a2|b1|b2|c1|c2|phut|minutes?|mins?|nghe|listening|ngu phap|grammar|tu vung|vocabulary|doc|reading|viet|writing|noi|speaking)\b/.test(norm));
+  if (!isProfileIntent) return null;
+
+  const patch: UpdateProfileInput = {};
+  if (/\b(tren lop|truong|bai tap|school)\b/.test(norm)) patch.goal = 'school';
+  else if (/\b(vui|choi|tro choi|fun|play)\b/.test(norm)) patch.goal = 'fun';
+  else if (/\b(giao tiep|nghe noi|communication|speaking)\b/.test(norm)) patch.goal = 'communication';
+  else if (/\b(co ban|lam quen|general|basics?)\b/.test(norm)) patch.goal = 'general';
+
+  const minsMatch = /\b(\d{1,3})\s*(?:phut|minutes?|mins?|m)\b/.exec(norm);
+  if (minsMatch) {
+    const mins = Number(minsMatch[1]);
+    if (mins >= 5 && mins <= 180) patch.daily_minutes = mins;
+  }
+
+  const cefrMatch = /\b(a1|a2|b1|b2|c1|c2)\b/.exec(norm);
+  if (cefrMatch) {
+    patch.target_cefr = cefrMatch[1].toUpperCase() as CefrLevel;
+  }
+
+  const skills: QuestionSkill[] = [];
+  if (/\b(nghe|listening)\b/.test(norm)) skills.push('listening');
+  if (/\b(ngu phap|grammar)\b/.test(norm)) skills.push('grammar');
+  if (/\b(tu vung|vocabulary|vocab)\b/.test(norm)) skills.push('vocabulary');
+  if (/\b(doc|reading)\b/.test(norm)) skills.push('reading');
+  if (/\b(viet|writing)\b/.test(norm)) skills.push('writing');
+  if (/\b(noi|speaking)\b/.test(norm)) skills.push('speaking');
+  if (skills.length > 0) patch.focus_skills = skills;
+
+  if (
+    patch.goal === undefined
+    && patch.daily_minutes === undefined
+    && patch.target_cefr === undefined
+    && patch.focus_skills === undefined
+  ) {
+    return null;
+  }
+  return patch;
+}
+
+const GOAL_VI_NAME: Record<LearningGoal, string> = {
+  general: 'Làm quen & Cơ bản',
+  communication: 'Nghe & Nói tự tin',
+  school: 'Học tốt trên lớp',
+  fun: 'Vừa học vừa chơi',
+};
+
+const SKILL_VI_NAME: Record<QuestionSkill, string> = {
+  vocabulary: 'Từ vựng',
+  grammar: 'Ngữ pháp',
+  reading: 'Đọc hiểu',
+  listening: 'Nghe hiểu',
+  writing: 'Viết',
+  speaking: 'Nói',
 };
 
 function directBuddyReply(
@@ -656,6 +730,34 @@ function directBuddyReply(
   context: ChatContext | null,
   catalogue: BuddyCatalogueReads,
 ): Promise<DirectBuddyReply | null> | null {
+  const profilePatch = parseProfileUpdateRequest(message);
+  if (profilePatch) {
+    return upsertUserProfile(userId, profilePatch).then((updated) => {
+      const skillList = updated.focus_skills.length > 0
+        ? updated.focus_skills.map((s) => SKILL_VI_NAME[s]).join(', ')
+        : 'Cân bằng';
+      const replyText = language === 'en'
+        ? `Updated your personalized roadmap! Goal: ${updated.goal.toUpperCase()} (target ${updated.target_cefr}), ${updated.daily_minutes} min/day, focus: ${updated.focus_skills.join(', ') || 'balanced'}.`
+        : `Đã cập nhật lộ trình cá nhân hóa cho bạn! Mục tiêu: ${GOAL_VI_NAME[updated.goal]} (đích ${updated.target_cefr}), ${updated.daily_minutes} phút/ngày, kỹ năng ưu tiên: ${skillList}. Thẻ Lộ trình AI hôm nay trên màn hình Học đã được làm mới.`;
+      return {
+        path: 'profile' as const,
+        reply: {
+          reply: replyText,
+          action: {
+            kind: 'open_tab',
+            tab: 'study',
+            label: language === 'en' ? 'View updated roadmap' : 'Xem lộ trình mới',
+          },
+          feedback: [],
+          followups: language === 'en'
+            ? ['What should I study today?']
+            : ['Hôm nay mình nên học gì?'],
+          reminder: null,
+        },
+      };
+    });
+  }
+
   const compound = directCompoundReply(message, language);
   if (compound) return Promise.resolve({ reply: compound, path: 'compound' });
   const normalized = normalizeDestination(message);

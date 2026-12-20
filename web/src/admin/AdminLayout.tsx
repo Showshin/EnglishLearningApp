@@ -3,6 +3,7 @@ import {
   Exam,
   Flag,
   GridFour,
+  Robot,
   SignOut,
   Storefront,
   Sword,
@@ -14,6 +15,7 @@ import { Avatar } from '../components/Avatar'
 import { useI18n } from '../i18n'
 import { AdminLessonsPanel } from '../components/admin/AdminLessonsPanel'
 import { AdminStageTestsPanel } from '../components/admin/AdminStageTestsPanel'
+import { AdminPlacementPanel } from '../components/admin/AdminPlacementPanel'
 import { AdminVideoPanel } from '../components/admin/AdminVideoPanel'
 import { AdminShopPanel } from '../components/admin/AdminShopPanel'
 import { AdminArenaPanel } from '../components/admin/AdminArenaPanel'
@@ -37,6 +39,7 @@ export function AdminLayout({ view, onLogoutDone }: { view: AdminViewId; onLogou
     { id: 'overview', label: t.consoleNavOverview, short: t.consoleNavOverview, icon: GridFour },
     { id: 'content', label: t.consoleNavContent, short: vi ? 'Nội dung' : 'Content', icon: Flag },
     { id: 'stage-tests', label: vi ? 'Kiểm tra chặng' : 'Stage Tests', short: vi ? 'Kiểm tra' : 'Tests', icon: Exam },
+    { id: 'placement', label: vi ? 'Đầu vào & AI' : 'Placement & AI', short: vi ? 'Đầu vào' : 'Placement', icon: Robot },
     { id: 'videos', label: t.consoleNavVideos, short: 'Video', icon: VideoCamera },
     { id: 'shop', label: vi ? 'Cửa hàng' : 'Shop', short: 'Shop', icon: Storefront },
     { id: 'arena', label: vi ? 'Đấu trường' : 'Arena', short: 'Arena', icon: Sword },
@@ -123,6 +126,7 @@ export function AdminLayout({ view, onLogoutDone }: { view: AdminViewId; onLogou
           {view === 'overview' && <AdminOverview onNavigate={setView} />}
           {view === 'content' && <AdminLessonsPanel />}
           {view === 'stage-tests' && <AdminStageTestsPanel />}
+          {view === 'placement' && <AdminPlacementPanel />}
           {view === 'videos' && (
             <div className="admin-card admin-panel-card">
               <AdminVideoPanel />

@@ -22,12 +22,12 @@ Mở [Web Engorace](http://localhost:5173). Vite chuyển tiếp `/api`,
 | Đường dẫn | Chức năng |
 | --- | --- |
 | `/` | Trang giới thiệu và điểm vào đăng nhập, đăng ký |
-| `/study` | Lộ trình, câu hỏi và tiến độ bài học |
+| `/study` | Lộ trình 20 chủ đề (180 bài, tải từng phần, hàng rào cuối bài 9, học vượt chủ đề), kiểm tra đầu vào và bài học thích nghi BKT/HLR/NLP (7–10 câu kèm nhãn `↺ ÔN LẠI`) |
 | `/videolearning` | Thư viện video, luyện nghe và Sổ từ vựng |
 | `/translate` | Dịch Anh–Việt và lịch sử bản dịch |
 | `/arena`, `/rankings` | Đấu trường và bảng xếp hạng |
 | `/gara`, `/profile` | Vật phẩm, trang bị, thống kê và ôn tập |
-| `/admin` | Nội dung, video, vật phẩm, đấu trường, người dùng và thống kê |
+| `/admin` | Nội dung, kiểm tra chuyển chặng (`/admin/stage-tests`), đầu vào & mô hình AI BKT/HLR (`/admin/placement`), video, vật phẩm, đấu trường, người dùng và thống kê |
 | `/cosmetics-preview.html` | Trang xem xe và khung avatar |
 
 `src/App.tsx` điều phối các màn hình. Bản đồ URL của người học ở

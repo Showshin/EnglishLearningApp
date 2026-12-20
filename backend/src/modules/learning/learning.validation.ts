@@ -1,5 +1,23 @@
 import { HttpError } from '../../middleware/error-handler';
-import type { CheckAnswerInput, CompleteLessonInput, SubmittedAnswer } from './learning.types';
+import type { CheckAnswerInput, CompleteLessonInput, QuestionType, SubmittedAnswer } from './learning.types';
+
+const VALID_RENDERED_TYPES = new Set<QuestionType>([
+  'multiple_choice',
+  'fill_choice',
+  'listen_choice',
+  'word_order',
+  'listening',
+  'fill_blank',
+  'translate',
+  'speaking',
+]);
+
+function parseRenderedType(value: unknown): QuestionType | undefined {
+  if (typeof value === 'string' && VALID_RENDERED_TYPES.has(value as QuestionType)) {
+    return value as QuestionType;
+  }
+  return undefined;
+}
 
 function asObject(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -43,6 +61,7 @@ export function parseCompleteLessonInput(value: unknown): CompleteLessonInput {
       return {
         questionId: a.questionId as number,
         answer: (a.answer as string).trim(),
+        ...(parseRenderedType(a.renderedType) ? { renderedType: parseRenderedType(a.renderedType) } : {}),
       } as SubmittedAnswer;
     }),
     practiceSeconds,
@@ -59,7 +78,8 @@ export function parseCheckAnswerInput(value: unknown): CheckAnswerInput {
   const responseMs = typeof body.responseMs === 'number' && Number.isFinite(body.responseMs)
     ? Math.max(0, Math.min(Math.round(body.responseMs), 10 * 60_000))
     : undefined;
-  return { answer: body.answer.trim(), responseMs };
+  const renderedType = parseRenderedType(body.renderedType);
+  return { answer: body.answer.trim(), responseMs, ...(renderedType ? { renderedType } : {}) };
 }
 
 export function parseStageId(value: unknown): number {

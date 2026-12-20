@@ -1,0 +1,38 @@
+{
+  "version": "bkt_hlr_v1",
+  "trained_at": "2026-12-20T05:05:49Z",
+  "bkt": {
+    "recognition": {
+      "pInit": 0.33,
+      "pLearn": 0.15,
+      "pGuess": 0.32,
+      "pSlip": 0.17
+    },
+    "production": {
+      "pInit": 0.2,
+      "pLearn": 0.13,
+      "pGuess": 0.18,
+      "pSlip": 0.19
+    },
+    "fastCorrectMs": 1500,
+    "slowCorrectMs": 14000
+  },
+  "hlr": {
+    "bias": 0.7,
+    "right": 1.0026,
+    "wrong": -0.6873,
+    "slowRatio": -0.515,
+    "difficulty": -0.1,
+    "minHalfLifeDays": 0.05,
+    "maxHalfLifeDays": 274,
+    "reviewThreshold": 0.5
+  },
+  "policy": {
+    "hlrReviewThresholdPct": 50,
+    "mildErrorPct": 15,
+    "moderateErrorPct": 30,
+    "severeErrorPct": 60,
+    "moderateGapPts": 13,
+    "severeGapPts": 25
+  }
+}

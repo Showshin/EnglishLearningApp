@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
-import { ArrowRight, BookOpenText, Camera, CaretRight, Checks, Coins, Lightning, Medal, SignOut } from '@phosphor-icons/react'
+import { ArrowRight, BookOpenText, Camera, CaretRight, Checks, Coins, Lightning, Medal, SignOut, Target } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 import { ApiError } from '../../services/apiClient'
 import { AccountActions } from '../AccountActions'
@@ -8,9 +8,12 @@ import { useAuth } from '../../context/AuthContext'
 import { useLearning } from '../../context/LearningContext'
 import { useWallet } from '../../context/WalletContext'
 import { useI18n } from '../../i18n'
+import { formatTopicTierShort } from '../../utils/topicLabels'
 import { getMyBadgesApi } from '../../services/communityService'
+import { getLearningProfileApi } from '../../services/adaptiveService'
 import { findCurrentStageIndex, flattenLessons } from '../../roadmap'
 import type { EarnedBadge } from '../../types/community'
+import type { PlacementProfileResponse, QuestionSkill } from '../../types/adaptive'
 import { AvatarFrame } from '../cosmetics/AvatarFrame'
 import { nameplateSurface } from '../cosmetics/nameplateSurface'
 import { SocialAccounts } from './SocialAccounts'
@@ -22,9 +25,28 @@ import './profile.css'
 
 type StageState = 'done' | 'current' | 'locked'
 
+const SKILL_NAME_VI: Record<QuestionSkill, string> = {
+  vocabulary: 'Từ vựng',
+  grammar: 'Ngữ pháp',
+  listening: 'Nghe hiểu',
+  reading: 'Đọc hiểu',
+  writing: 'Viết câu',
+  speaking: 'Nói',
+}
+
+const SKILL_NAME_EN: Record<QuestionSkill, string> = {
+  vocabulary: 'Vocabulary',
+  grammar: 'Grammar',
+  listening: 'Listening',
+  reading: 'Reading',
+  writing: 'Writing',
+  speaking: 'Speaking',
+}
+
 interface ProfileViewProps {
   onLogout: () => void
   onOpenReview: () => void
+  onOpenPlacement?: () => void
   onOpenGarage: () => void
   onOpenLesson: (lessonId: number, title: string) => void
   learningShortcuts?: ReactNode
@@ -52,12 +74,13 @@ export function ProfileShortcut({ icon: ShortcutIcon, title, description, onClic
   )
 }
 
-export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson, learningShortcuts, embedded = false }: ProfileViewProps) {
+export function ProfileView({ onLogout, onOpenReview, onOpenPlacement, onOpenGarage, onOpenLesson, learningShortcuts, embedded = false }: ProfileViewProps) {
   const { t, lang } = useI18n()
   const { user, uploadAvatar } = useAuth()
-  const { stages, loading } = useLearning()
+  const { progress, stages, loading } = useLearning()
   const { wallet, refresh } = useWallet()
   const [badges, setBadges] = useState<EarnedBadge[]>([])
+  const [placementInfo, setPlacementInfo] = useState<PlacementProfileResponse['latest_placement']>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [avatarProgress, setAvatarProgress] = useState<number | null>(null)
   const [avatarMessage, setAvatarMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -68,6 +91,16 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
   useEffect(() => () => {
     if (avatarPreview) URL.revokeObjectURL(avatarPreview)
   }, [avatarPreview])
+
+  useEffect(() => {
+    let cancelled = false
+    getLearningProfileApi()
+      .then((res) => {
+        if (!cancelled) setPlacementInfo(res.latest_placement)
+      })
+      .catch(() => { /* optional competency card */ })
+    return () => { cancelled = true }
+  }, [progress?.profile?.placement_completed_at, progress?.profile?.diagnosed_cefr])
 
   async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
@@ -126,6 +159,7 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
   const lessons = useMemo(() => flattenLessons(stages), [stages])
   const done = lessons.filter((lesson) => lesson.status === 'done').length
   const percent = lessons.length > 0 ? Math.round((done / lessons.length) * 100) : 0
+  const profile = progress?.profile
   const currentStageIndex = findCurrentStageIndex(stages)
   const currentStage = stages[currentStageIndex] ?? stages[0]
   const displayName = user?.name ?? ''
@@ -251,15 +285,73 @@ export function ProfileView({ onLogout, onOpenReview, onOpenGarage, onOpenLesson
 
           <BoosterStatus boosters={wallet?.boosters} />
 
-          <ProfileShortcut
-            icon={BookOpenText}
-            title={t.navReview}
-            description={t.profileReviewHint}
-            onClick={onOpenReview}
-            isReview
-          />
+          <div className="profile-shortcuts-grid">
+            <ProfileShortcut
+              icon={BookOpenText}
+              title={t.navReview}
+              description={lang === 'en' ? 'Missed words & questions' : 'Ôn lại từ & câu hay sai'}
+              onClick={onOpenReview}
+              isReview
+            />
+
+            {onOpenPlacement && (
+              <ProfileShortcut
+                icon={Target}
+                title={
+                  profile?.diagnosed_cefr
+                    ? (lang === 'en'
+                        ? formatTopicTierShort(profile.diagnosed_cefr, 'en')
+                        : `Đo trình độ · ${formatTopicTierShort(profile.diagnosed_cefr, 'vi')}`)
+                    : (lang === 'en' ? 'Placement test' : 'Đo trình độ')
+                }
+                description={
+                  profile?.diagnosed_cefr
+                    ? (lang === 'en' ? 'Retake placement test' : 'Làm lại bài xếp chặng')
+                    : (lang === 'en' ? 'Find your starting stage' : 'Kiểm tra xếp chặng')
+                }
+                onClick={onOpenPlacement}
+              />
+            )}
+          </div>
 
           {learningShortcuts}
+
+          {placementInfo && placementInfo.skill_breakdown.length > 0 && (
+            <section className="profile-competency" aria-label={lang === 'en' ? 'Skill competency profile' : 'Hồ sơ năng lực kỹ năng'}>
+              <header className="profile-competency-head">
+                <div>
+                  <p className="profile-path-label">{lang === 'en' ? 'Skill competency profile' : 'Hồ sơ năng lực kỹ năng'}</p>
+                  <h3>{lang === 'en' ? 'Placement diagnostic' : 'Kết quả đánh giá đầu vào'}</h3>
+                </div>
+                {placementInfo.assigned_cefr && (
+                  <span className="profile-cefr-pill">{formatTopicTierShort(placementInfo.assigned_cefr, lang)}</span>
+                )}
+              </header>
+
+              <ul className="profile-skill-grid">
+                {placementInfo.skill_breakdown.map((bucket) => {
+                  const pct = Math.max(0, Math.min(100, Math.round(bucket.accuracy_pct)))
+                  const tone = pct >= 70 ? 'is-strong' : pct >= 50 ? 'is-mid' : 'is-weak'
+                  const label = (lang === 'en' ? SKILL_NAME_EN : SKILL_NAME_VI)[bucket.skill] ?? bucket.skill
+                  return (
+                    <li key={bucket.skill} className="profile-skill-item">
+                      <div className="profile-skill-row">
+                        <span>{label}</span>
+                        <strong>{pct}%</strong>
+                      </div>
+                      <div className="profile-skill-bar" aria-hidden="true">
+                        <i className={tone} style={{ width: `${Math.max(6, pct)}%` }} />
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              {placementInfo.ai_summary && (
+                <p className="profile-competency-summary">{placementInfo.ai_summary}</p>
+              )}
+            </section>
+          )}
 
           <section className="profile-path" data-buddy-target="profile:path">
             <header>

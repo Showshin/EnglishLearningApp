@@ -297,12 +297,26 @@ test('Stage test filters out uncompleted lesson topics and restores draft answer
   const unstudiedLesson = stage1Lessons[stage1Lessons.length - 1];
   const unstudiedTopic = String(unstudiedLesson.topic).trim().toLowerCase();
 
-  for (const l of stage1Lessons.slice(0, -1)) {
+  const studiedIds = stage1Lessons.slice(0, -1).map((l) => Number(l.id));
+  for (const lid of studiedIds) {
     await testPool.execute(
       `INSERT INTO progress (user_id, lesson_id, status, score, attempts, completed_at)
        VALUES (?, ?, 'completed', 100, 1, NOW())
        ON DUPLICATE KEY UPDATE status = 'completed', score = 100`,
-      [learner.id, Number(l.id)],
+      [learner.id, lid],
+    );
+  }
+  // Seed fluent correct attempts across those studied lessons so all 5 skills clear A1 mastery floor
+  const placeholders = studiedIds.map(() => '?').join(', ');
+  const [studiedQuestions] = await testPool.execute<RowDataPacket[]>(
+    `SELECT id FROM questions WHERE lesson_id IN (${placeholders})`,
+    studiedIds,
+  );
+  for (const sq of studiedQuestions) {
+    await testPool.execute(
+      `INSERT INTO learning_answer_attempts (user_id, question_id, submitted_answer, is_correct, response_time_ms)
+       VALUES (?, ?, 'ok', 1, 3000)`,
+      [learner.id, Number(sq.id)],
     );
   }
 

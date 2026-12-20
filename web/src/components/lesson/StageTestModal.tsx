@@ -27,6 +27,8 @@ import type {
   SubmittedAnswer,
 } from '../../types/learning'
 import type { RoadmapStage } from '../../roadmap'
+import { formatTopicTierShort } from '../../utils/topicLabels'
+import { speakText } from '../../utils/speech'
 import './stage-test.css'
 
 const SKILL_META: Record<string, { label: string; color: string }> = {
@@ -77,6 +79,10 @@ export function StageGateCard({
   const isPassed = test.passed || stage.stageStatus === 'completed'
   const isCooldown = !isLocked && !isPassed && cooldownLeft > 0
   const isReady = !isLocked && !isPassed && !isCooldown && test.eligible
+  const mastery = stage.stageMastery
+  const progressPct = mastery
+    ? Math.round((mastery.met_count / Math.max(1, mastery.total_skills)) * 100)
+    : test.completed_lesson_pct
   const lessonsNeeded = Math.max(
     0,
     Math.ceil((test.min_lesson_completion_pct / 100) * test.total_lessons) - test.completed_lessons,
@@ -111,29 +117,38 @@ export function StageGateCard({
             )}
           </span>
           <div>
-            <b>Stage {stageNumber} · {stage.cefrLevel}</b>
+            <b>Chủ đề {stageNumber} · {formatTopicTierShort(stage.cefrLevel)}</b>
             <span>{stateLabel}</span>
           </div>
         </div>
 
         <div className="st-sgb">
           {isLocked && (
-            <p>Đạt bài kiểm tra cuối Stage {Math.max(1, stageNumber - 1)} để mở khoá stage này.</p>
+            <p>Đạt bài kiểm tra Chủ đề {Math.max(1, stageNumber - 1)} để mở khoá chủ đề này.</p>
           )}
           {!isLocked && !isPassed && !isCooldown && (
             <>
               <div className="st-pb">
                 <i
-                  className={test.completed_lesson_pct >= 100 ? 'is-full' : undefined}
-                  style={{ width: `${Math.min(100, test.completed_lesson_pct)}%` }}
+                  className={progressPct >= 100 ? 'is-full' : undefined}
+                  style={{ width: `${Math.min(100, progressPct)}%` }}
                 />
               </div>
-              <p>
-                {test.completed_lessons}/{test.total_lessons} bài học ·{' '}
-                {isReady
-                  ? 'đủ điều kiện làm bài kiểm tra'
-                  : `cần hoàn thành ${test.min_lesson_completion_pct}% để thi`}
-              </p>
+              {mastery ? (
+                <p>
+                  Đạt <b>{mastery.met_count}/{mastery.total_skills}</b> kỹ năng của chủ đề (≥ {mastery.threshold}%) ·{' '}
+                  {isReady
+                    ? 'đủ điều kiện mở cổng sang chủ đề mới!'
+                    : mastery.adaptive_focus_note_vi}
+                </p>
+              ) : (
+                <p>
+                  {test.completed_lessons}/{test.total_lessons} bài học ·{' '}
+                  {isReady
+                    ? 'đủ điều kiện làm bài kiểm tra'
+                    : `cần hoàn thành ${test.min_lesson_completion_pct}% để thi`}
+                </p>
+              )}
             </>
           )}
           {isCooldown && (
@@ -149,7 +164,7 @@ export function StageGateCard({
           {isPassed && (
             <p>
               Điểm tốt nhất <b>{test.best_score ?? 100}%</b>
-              {stageNumber < 6 ? ` · Stage ${stageNumber + 1} đã mở` : ' · Hoàn thành lộ trình'}
+              {' · Đã mở khóa chủ đề tiếp theo'}
             </p>
           )}
         </div>
@@ -158,9 +173,17 @@ export function StageGateCard({
           <button type="button" className="st-bt off" disabled>Chưa mở</button>
         )}
         {!isLocked && !isPassed && !isCooldown && !isReady && (
-          <button type="button" className="st-bt off" disabled>
-            Làm bài kiểm tra · còn {lessonsNeeded} bài
-          </button>
+          test.jump_ahead_eligible ? (
+            <button type="button" className="st-bt gh" onClick={onStartTest}>
+              Thi học vượt chủ đề
+            </button>
+          ) : (
+            <button type="button" className="st-bt off" disabled>
+              {mastery
+                ? `Đạt ${mastery.met_count}/${mastery.total_skills} kỹ năng của chủ đề`
+                : `Làm bài kiểm tra · còn ${lessonsNeeded} bài`}
+            </button>
+          )
         )}
         {isReady && (
           <button type="button" className="st-bt go" onClick={onStartTest}>
@@ -188,6 +211,7 @@ interface StageTestModalProps {
   onClose: () => void
   onPassed: () => void
   onOpenLesson: (lessonId: number, lessonTitle: string) => void
+  onOpenSmartReview?: () => void
   onJumpToStage?: (stageId: number) => void
 }
 
@@ -197,6 +221,7 @@ export function StageTestModal({
   onClose,
   onPassed,
   onOpenLesson,
+  onOpenSmartReview,
   onJumpToStage,
 }: StageTestModalProps) {
   const { isDark } = useTheme()
@@ -309,11 +334,11 @@ export function StageTestModal({
     return () => window.clearInterval(timer)
   }, [cooldownLeft])
 
-  async function handleStart() {
+  async function handleStart(mode: 'standard' | 'jump_ahead' = 'standard') {
     setError(null)
     autoSubmittedRef.current = false
     try {
-      const started = await startStageTestAttemptApi(stage.id)
+      const started = await startStageTestAttemptApi(stage.id, mode)
       const restoredAnswers: Record<number, string> = {}
       for (const [k, v] of Object.entries(started.saved_answers ?? {})) {
         const qid = Number(k)
@@ -422,11 +447,11 @@ export function StageTestModal({
             <CaretLeft size={18} weight="bold" />
           </button>
           <b>
-            {phase === 'briefing' && `Bài kiểm tra cuối Stage ${stageNumber}`}
-            {(phase === 'taking' || phase === 'submitting') && `Stage ${stageNumber} · Kiểm tra`}
-            {phase === 'result' && `Kết quả · Stage ${stageNumber}`}
+            {phase === 'briefing' && `Kiểm tra Chủ đề ${stageNumber}`}
+            {(phase === 'taking' || phase === 'submitting') && `Chủ đề ${stageNumber} · Kiểm tra`}
+            {phase === 'result' && `Kết quả · Chủ đề ${stageNumber}`}
             {phase === 'review' && 'Xem lại bài làm'}
-            {phase === 'loading' && `Stage ${stageNumber}`}
+            {phase === 'loading' && `Chủ đề ${stageNumber}`}
           </b>
 
           {(phase === 'taking' || phase === 'submitting') && (
@@ -457,9 +482,11 @@ export function StageTestModal({
           <>
             <div className="st-ct">
               <div className="st-mr">
-                <span className="st-chp" style={{ background: '#ffd23f', color: '#14203a' }}>{stage.cefrLevel}</span>
+                <span className="st-chp" style={{ background: '#ffd23f', color: '#14203a' }}>
+                  {formatTopicTierShort(stage.cefrLevel)}
+                </span>
                 <span className="st-chp" style={{ background: 'var(--st-p2)', color: 'var(--st-tx)' }}>
-                  Stage {stageNumber} · {stage.title}
+                  Chủ đề {stageNumber} · {stage.title}
                 </span>
               </div>
 
@@ -473,7 +500,7 @@ export function StageTestModal({
               </div>
 
               <div className="st-bx">
-                <div className="st-bxt">Nội dung đề (chỉ lấy từ Stage {stageNumber})</div>
+                <div className="st-bxt">Nội dung đề (chỉ lấy từ Chủ đề {stageNumber})</div>
                 <div className="st-mix">
                   {blueprintEntries.map((entry) => (
                     <i key={entry.key} style={{ width: `${entry.pct}%`, background: entry.color }}>
@@ -519,7 +546,7 @@ export function StageTestModal({
               )}
 
               <div className="st-mu st-s st-i">
-                Bám CEFR {stage.cefrLevel} · Oxford 3000/5000 · English Grammar Profile
+                {formatTopicTierShort(stage.cefrLevel)} · Nếu bạn đã nắm vững chủ đề này, có thể chọn Thi học vượt để mở ngay chủ đề kế tiếp.
               </div>
             </div>
 
@@ -527,14 +554,27 @@ export function StageTestModal({
               <button type="button" className="st-bt gh" onClick={onClose}>
                 Ôn lại bài học
               </button>
-              <button
-                type="button"
-                className={`st-bt ${summary.eligible && cooldownLeft === 0 ? 'go' : 'off'}`}
-                disabled={!summary.eligible || cooldownLeft > 0}
-                onClick={handleStart}
-              >
-                {summary.active_attempt_id ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'}
-              </button>
+              {summary.eligible && cooldownLeft === 0 ? (
+                <button
+                  type="button"
+                  className="st-bt go"
+                  onClick={() => { void handleStart('standard') }}
+                >
+                  {summary.active_attempt_id ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'}
+                </button>
+              ) : summary.jump_ahead_eligible ? (
+                <button
+                  type="button"
+                  className="st-bt go"
+                  onClick={() => { void handleStart('jump_ahead') }}
+                >
+                  Thi học vượt chủ đề
+                </button>
+              ) : (
+                <button type="button" className="st-bt off" disabled>
+                  {summary.active_attempt_id ? 'Tiếp tục làm bài' : 'Chưa mở khóa'}
+                </button>
+              )}
             </div>
           </>
         )}
@@ -565,11 +605,27 @@ export function StageTestModal({
                     {(SKILL_META[currentQuestion.skill]?.label ?? currentQuestion.skill).toUpperCase()}
                   </span>
                   <span className="st-chp" style={{ background: '#ffd23f', color: '#14203a' }}>
-                    {currentQuestion.cefr_level}
+                    {formatTopicTierShort(currentQuestion.cefr_level)}
                   </span>
                 </div>
 
                 <div className="st-qt">{currentQuestion.question_text}</div>
+
+                {currentQuestion.audio_url && (
+                  <div style={{ marginBottom: 12 }}>
+                    {currentQuestion.audio_url.startsWith('tts:') ? (
+                      <button
+                        type="button"
+                        className="st-bt gh"
+                        onClick={() => speakText(currentQuestion.audio_url!.slice(4), 'en')}
+                      >
+                        Nghe giọng đọc câu hỏi
+                      </button>
+                    ) : (
+                      <audio controls src={currentQuestion.audio_url} style={{ width: '100%' }} />
+                    )}
+                  </div>
+                )}
 
                 {currentQuestion.answers.length > 0 ? (
                   currentQuestion.answers.map((opt, idx) => {
@@ -772,24 +828,29 @@ export function StageTestModal({
                 </div>
               )}
 
-              {!result.passed && result.recommended_lessons.length > 0 && (
+              {!result.passed && (
                 <div className="st-bx">
-                  <div className="st-bxt">Nên ôn lại trước khi thi lại</div>
-                  <div className="st-chs">
-                    {result.recommended_lessons.map((lesson) => (
-                      <button
-                        key={lesson.id}
-                        type="button"
-                        className="st-chp st-chp-btn"
-                        onClick={() => {
-                          onClose()
-                          onOpenLesson(lesson.id, lesson.title)
-                        }}
-                      >
-                        {lesson.title} · {lesson.topic}
-                      </button>
-                    ))}
+                  <div className="st-bxt">Bạn muốn luyện lại ngay phần chưa vững không?</div>
+                  <div className="st-mu st-s" style={{ marginBottom: result.recommended_lessons.length > 0 ? 10 : 0 }}>
+                    Các câu vừa sai đã được tự động gom vào phiên Ôn tập thông minh. Bạn có thể bấm nút bên dưới để vào luyện ngay trước khi thi lại.
                   </div>
+                  {result.recommended_lessons.length > 0 && (
+                    <div className="st-chs">
+                      {result.recommended_lessons.map((lesson) => (
+                        <button
+                          key={lesson.id}
+                          type="button"
+                          className="st-chp st-chp-btn"
+                          onClick={() => {
+                            onClose()
+                            onOpenLesson(lesson.id, lesson.title)
+                          }}
+                        >
+                          {lesson.title} · {lesson.topic}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -833,12 +894,16 @@ export function StageTestModal({
                   type="button"
                   className="st-bt go"
                   onClick={() => {
-                    const firstWeak = result.recommended_lessons[0]
                     onClose()
-                    if (firstWeak) onOpenLesson(firstWeak.id, firstWeak.title)
+                    if (onOpenSmartReview) {
+                      onOpenSmartReview()
+                    } else {
+                      const firstWeak = result.recommended_lessons[0]
+                      if (firstWeak) onOpenLesson(firstWeak.id, firstWeak.title)
+                    }
                   }}
                 >
-                  Ôn bài yếu
+                  Luyện lại phần chưa vững
                 </button>
               )}
             </div>
@@ -885,7 +950,7 @@ export function StageTestModal({
                     {(SKILL_META[currentReview.item.skill]?.label ?? currentReview.item.skill).toUpperCase()}
                   </span>
                   <span className="st-chp" style={{ background: '#ffd23f', color: '#14203a' }}>
-                    {currentReview.item.cefr_level}
+                    {formatTopicTierShort(currentReview.item.cefr_level)}
                   </span>
                   <span className={currentReview.item.is_correct ? 'st-good' : 'st-bad'}>
                     Câu {currentReview.number} · {currentReview.item.is_correct ? 'Đúng' : 'Sai'}

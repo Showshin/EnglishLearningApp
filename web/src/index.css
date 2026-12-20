@@ -952,7 +952,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: var(--muted);
   font-size: 14px;
 }
-.trail-meta strong { color: var(--ink); font-weight: 700; }.study-map { width: 100%; }
+.trail-meta strong { color: var(--ink); font-weight: 700; }
+.roadmap-stop-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--stage-card-ink, var(--muted)) 76%, transparent);
+}
+.study-map { width: 100%; }
 
 .roadmap-scroll {
   overflow-x: auto;
@@ -1009,9 +1016,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   50% { transform: translateY(2px) scale(1.04); opacity: .6; }
 }
 
-/* Fog of war: the bank starts just before the first untouched stage and fades in, so the current stage and everything behind stays crisp. */
+/* Fog of war: keeps the active stage crisp and shrouds locked future stages in dense cloud mist. */
 .roadmap-stage-scene.is-misty { filter: saturate(.86); }
-.roadmap-stage-scene.is-foggy { filter: saturate(.68) blur(1.2px); }
+.roadmap-stage-scene.is-foggy { filter: saturate(.28) blur(3.5px); opacity: .72; }
+.roadmap-marker.is-under-fog { opacity: .28; filter: grayscale(.7) blur(.8px); }
 .roadmap-fog-wisp {
   animation: roadmap-fog-drift 22s var(--buddy-soft, ease-in-out) infinite alternate;
 }

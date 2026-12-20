@@ -87,13 +87,194 @@ export async function getLessonById(lessonId: number): Promise<LessonRow | undef
 
 export async function getQuestionsByLesson(lessonId: number): Promise<QuestionRow[]> {
   const [rows] = await pool.execute<QuestionRow[]>(
-    `SELECT id, lesson_id, question_text, question_type, explanation, audio_url, word_bank, difficulty, sort_order
-     FROM questions
-     WHERE lesson_id = ? AND archived_at IS NULL
-     ORDER BY difficulty_level ASC, sort_order ASC`,
+    `SELECT q.id, COALESCE(q.stage_id, l.stage_id) AS stage_id, q.lesson_id,
+            q.question_text, q.question_type,
+            COALESCE(q.skill, 'vocabulary') AS skill,
+            COALESCE(q.topic, l.topic) AS topic,
+            q.grammar_point,
+            COALESCE(q.difficulty_level, 2) AS difficulty_level,
+            q.explanation, q.audio_url, q.word_bank, q.difficulty, q.sort_order
+     FROM questions q
+     JOIN lessons l ON l.id = q.lesson_id
+     WHERE q.lesson_id = ? AND q.archived_at IS NULL
+     ORDER BY q.difficulty_level ASC, q.sort_order ASC`,
     [lessonId],
   );
   return rows;
+}
+
+export async function getQuestionsByStage(stageId: number): Promise<QuestionRow[]> {
+  const [rows] = await pool.execute<QuestionRow[]>(
+    `SELECT q.id, COALESCE(q.stage_id, l.stage_id) AS stage_id, q.lesson_id,
+            q.question_text, q.question_type,
+            COALESCE(q.skill, 'vocabulary') AS skill,
+            COALESCE(q.topic, l.topic) AS topic,
+            q.grammar_point,
+            COALESCE(q.difficulty_level, 2) AS difficulty_level,
+            q.explanation, q.audio_url, q.word_bank, q.difficulty, q.sort_order
+     FROM questions q
+     JOIN lessons l ON l.id = q.lesson_id
+     WHERE l.stage_id = ? AND q.archived_at IS NULL
+     ORDER BY q.lesson_id ASC, q.difficulty_level ASC, q.sort_order ASC`,
+    [stageId],
+  );
+  return rows;
+}
+
+export async function getQuestionInStage(stageId: number, questionId: number): Promise<QuestionRow | undefined> {
+  const [rows] = await pool.execute<QuestionRow[]>(
+    `SELECT q.id, COALESCE(q.stage_id, l.stage_id) AS stage_id, q.lesson_id,
+            q.question_text, q.question_type,
+            COALESCE(q.skill, 'vocabulary') AS skill,
+            COALESCE(q.topic, l.topic) AS topic,
+            q.grammar_point,
+            COALESCE(q.difficulty_level, 2) AS difficulty_level,
+            q.explanation, q.audio_url, q.word_bank, q.difficulty, q.sort_order
+     FROM questions q
+     LEFT JOIN lessons l ON l.id = q.lesson_id
+     WHERE q.id = ? AND COALESCE(q.stage_id, l.stage_id) = ? AND q.archived_at IS NULL
+     LIMIT 1`,
+    [questionId, stageId],
+  );
+  return rows[0];
+}
+
+export async function getQuestionsByIdsInStage(stageId: number, questionIds: number[]): Promise<QuestionRow[]> {
+  if (questionIds.length === 0) return [];
+  const placeholders = questionIds.map(() => '?').join(', ');
+  const [rows] = await pool.execute<QuestionRow[]>(
+    `SELECT q.id, COALESCE(q.stage_id, l.stage_id) AS stage_id, q.lesson_id,
+            q.question_text, q.question_type,
+            COALESCE(q.skill, 'vocabulary') AS skill,
+            COALESCE(q.topic, l.topic) AS topic,
+            q.grammar_point,
+            COALESCE(q.difficulty_level, 2) AS difficulty_level,
+            q.explanation, q.audio_url, q.word_bank, q.difficulty, q.sort_order
+     FROM questions q
+     LEFT JOIN lessons l ON l.id = q.lesson_id
+     WHERE COALESCE(q.stage_id, l.stage_id) = ?
+       AND q.id IN (${placeholders})
+       AND q.archived_at IS NULL`,
+    [stageId, ...questionIds],
+  );
+  return rows;
+}
+
+export interface RawAttemptMasteryRow extends RowDataPacket {
+  stage_id: number;
+  lesson_id: number | null;
+  question_id: number;
+  skill: string | null;
+  question_type: string;
+  topic: string | null;
+  grammar_point: string | null;
+  difficulty_level: number;
+  submitted_answer: string | null;
+  correct_answer_text: string | null;
+  is_correct: number | boolean;
+  response_time_ms: number | null;
+  created_at: Date;
+}
+
+export async function getUserAttemptSamples(
+  userId: number,
+  stageId?: number,
+): Promise<RawAttemptMasteryRow[]> {
+  try {
+    const [rows] = await pool.execute<RawAttemptMasteryRow[]>(
+      `SELECT COALESCE(q.stage_id, l.stage_id) AS stage_id,
+              q.lesson_id,
+              a.question_id,
+              COALESCE(q.skill, 'vocabulary') AS skill,
+              q.question_type,
+              COALESCE(q.topic, l.topic) AS topic,
+              q.grammar_point,
+              COALESCE(q.difficulty_level, 2) AS difficulty_level,
+              a.submitted_answer,
+              (SELECT ans.answer_text FROM answers ans WHERE ans.question_id = a.question_id AND ans.is_correct = 1 LIMIT 1) AS correct_answer_text,
+              a.is_correct,
+              a.response_time_ms,
+              a.created_at
+       FROM learning_answer_attempts a
+       JOIN questions q ON q.id = a.question_id
+       LEFT JOIN lessons l ON l.id = q.lesson_id
+       WHERE a.user_id = ?
+         AND a.created_at >= NOW() - INTERVAL 90 DAY
+         ${stageId !== undefined ? 'AND COALESCE(q.stage_id, l.stage_id) = ?' : ''}
+       ORDER BY a.created_at ASC, a.id ASC`,
+      stageId !== undefined ? [userId, stageId] : [userId],
+    );
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export interface RawStageTestAttemptRow extends RowDataPacket {
+  stage_id: number;
+  answers_json: string | null;
+  submitted_at: Date | null;
+}
+
+export async function getSubmittedStageTestAttempts(
+  userId: number,
+  stageId?: number,
+): Promise<RawStageTestAttemptRow[]> {
+  try {
+    const [rows] = await pool.execute<RawStageTestAttemptRow[]>(
+      `SELECT stage_id, answers_json, submitted_at
+       FROM stage_test_attempts
+       WHERE user_id = ? AND status <> 'in_progress'
+         ${stageId !== undefined ? 'AND stage_id = ?' : ''}
+       ORDER BY submitted_at ASC, id ASC`,
+      stageId !== undefined ? [userId, stageId] : [userId],
+    );
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export interface RawAiFeedbackCountRow extends RowDataPacket {
+  feedback_type: string;
+  cnt: number;
+}
+
+export async function getRecentAiFeedbackErrors(userId: number): Promise<RawAiFeedbackCountRow[]> {
+  try {
+    const [rows] = await pool.execute<RawAiFeedbackCountRow[]>(
+      `SELECT f.feedback_type, COUNT(*) AS cnt
+       FROM ai_feedback f
+       JOIN messages m ON m.id = f.message_id
+       JOIN chats c ON c.id = m.chat_id
+       WHERE c.user_id = ?
+         AND f.created_at >= NOW() - INTERVAL 14 DAY
+       GROUP BY f.feedback_type`,
+      [userId],
+    );
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Schedules newly learned questions into SM-2 spaced repetition (1 day out) if not
+ * already queued, closing the Ebbinghaus forgetting gap for first-try-correct items.
+ */
+export async function scheduleLearnedReviewItems(
+  userId: number,
+  questionIds: number[],
+): Promise<void> {
+  if (questionIds.length === 0) return;
+  for (const qid of questionIds.slice(0, 3)) {
+    await pool.execute(
+      `INSERT IGNORE INTO review_items
+         (user_id, kind, ref_id, source, ease, interval_days, repetitions, lapses, mistake_count, due_at)
+       VALUES (?, 'question', ?, 'manual', 2.50, 1, 1, 0, 0, DATE_ADD(NOW(), INTERVAL 1 DAY))`,
+      [userId, qid],
+    ).catch(() => { /* non-blocking */ });
+  }
 }
 
 export async function getAnswersByQuestions(questionIds: number[]): Promise<AnswerRow[]> {
@@ -307,5 +488,72 @@ export async function completeLesson(
     throw error;
   } finally {
     connection.release();
+  }
+}
+
+export interface AdaptiveDecisionRow extends RowDataPacket {
+  id: number;
+  user_id: number;
+  stage_id: number;
+  source: 'gemini_decision' | 'llm_json' | 'heuristic_fallback';
+  steering_mode: 'remediate_foundation' | 'reinforce_weakness' | 'standard_balanced' | 'challenge_accelerate';
+  primary_focus_skill: 'vocabulary' | 'grammar' | 'listening' | 'speaking' | 'reading_writing' | 'balanced';
+  difficulty_band: 'easy_scaffolding' | 'grade_level' | 'stretch_challenge';
+  focus_grammar_point: string | null;
+  confidence: number;
+  evidence_snapshot_json: string | null;
+  created_at: Date;
+}
+
+export async function saveAdaptiveDecision(input: {
+  userId: number;
+  stageId: number;
+  source: 'gemini_decision' | 'llm_json' | 'heuristic_fallback';
+  steeringMode: 'remediate_foundation' | 'reinforce_weakness' | 'standard_balanced';
+  primaryFocusSkill: 'vocabulary' | 'grammar' | 'listening' | 'speaking' | 'reading_writing' | 'balanced';
+  difficultyBand: 'easy_scaffolding' | 'grade_level';
+  focusGrammarPoint: string | null;
+  confidence: number;
+  evidenceSnapshot: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    await pool.execute(
+      `INSERT INTO user_adaptive_decisions
+         (user_id, stage_id, source, steering_mode, primary_focus_skill, difficulty_band, focus_grammar_point, confidence, evidence_snapshot_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.userId,
+        input.stageId,
+        input.source,
+        input.steeringMode,
+        input.primaryFocusSkill,
+        input.difficultyBand,
+        input.focusGrammarPoint ? input.focusGrammarPoint.slice(0, 160) : null,
+        Math.min(1, Math.max(0, Number(input.confidence || 0))),
+        JSON.stringify(input.evidenceSnapshot),
+      ],
+    );
+  } catch {
+    // Non-blocking audit persistence (in case schema has not migrated yet in an older env)
+  }
+}
+
+export async function getLatestAdaptiveDecision(
+  userId: number,
+  stageId: number,
+): Promise<AdaptiveDecisionRow | null> {
+  try {
+    const [rows] = await pool.execute<AdaptiveDecisionRow[]>(
+      `SELECT id, user_id, stage_id, source, steering_mode, primary_focus_skill,
+              difficulty_band, focus_grammar_point, confidence, evidence_snapshot_json, created_at
+       FROM user_adaptive_decisions
+       WHERE user_id = ? AND stage_id = ?
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1`,
+      [userId, stageId],
+    );
+    return rows[0] ?? null;
+  } catch {
+    return null;
   }
 }

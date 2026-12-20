@@ -1,4 +1,5 @@
 import type { ReviewGrade } from './analytics.types';
+import { predictHlrRecall } from '../learning/knowledge-tracing';
 
 // Deterministic SM-2 variant. The grade comes from correctness and response
 // time, not self-rating, so the numbers are tuned for a quiz; kept pure so the
@@ -97,6 +98,33 @@ export function schedule(
   dueAt.setDate(dueAt.getDate() + intervalDays);
 
   return { ease, intervalDays, repetitions, lapses, dueAt };
+}
+
+/**
+ * HLR-augmented review scheduling: uses Duolingo Half-Life Regression to estimate
+ * optimal retention interval when review history accumulates, falling back to SM-2 on lapse.
+ */
+export function scheduleWithHlr(
+  state: ReviewState,
+  grade: ReviewGrade,
+  difficultyLevel = 2,
+  now: Date = new Date(),
+): ScheduleResult {
+  const base = schedule(state, grade, now);
+  if (grade === 'again') return base;
+
+  const hlr = predictHlrRecall({
+    rightCount: base.repetitions,
+    wrongCount: base.lapses,
+    slowRatio: grade === 'hard' ? 1 : 0,
+    difficulty: difficultyLevel,
+    daysSinceLast: 0,
+  });
+  const hlrDays = Math.max(1, Math.min(365, Math.round(hlr.halfLifeDays)));
+  const blendedDays = Math.max(1, Math.round((base.intervalDays + hlrDays) / 2));
+  const dueAt = new Date(now);
+  dueAt.setDate(dueAt.getDate() + blendedDays);
+  return { ...base, intervalDays: blendedDays, dueAt };
 }
 
 // A lapsed item that keeps coming back outranks a fresh mistake, and older

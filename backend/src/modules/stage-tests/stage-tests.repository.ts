@@ -178,7 +178,9 @@ export async function getUserAttemptsForTest(
   stageTestId: number,
 ): Promise<StageTestAttemptRow[]> {
   const [rows] = await pool.execute<StageTestAttemptRow[]>(
-    `SELECT *
+    `SELECT *,
+            UNIX_TIMESTAMP(submitted_at) * 1000 AS submitted_at_ms,
+            UNIX_TIMESTAMP(NOW()) * 1000 AS db_now_ms
      FROM stage_test_attempts
      WHERE user_id = ? AND stage_test_id = ?
      ORDER BY started_at DESC, id DESC`,
@@ -189,7 +191,9 @@ export async function getUserAttemptsForTest(
 
 export async function getUserAttemptsAll(userId: number): Promise<StageTestAttemptRow[]> {
   const [rows] = await pool.execute<StageTestAttemptRow[]>(
-    `SELECT *
+    `SELECT *,
+            UNIX_TIMESTAMP(submitted_at) * 1000 AS submitted_at_ms,
+            UNIX_TIMESTAMP(NOW()) * 1000 AS db_now_ms
      FROM stage_test_attempts
      WHERE user_id = ?
      ORDER BY started_at DESC, id DESC`,
@@ -200,7 +204,11 @@ export async function getUserAttemptsAll(userId: number): Promise<StageTestAttem
 
 export async function getAttemptById(attemptId: number): Promise<StageTestAttemptRow | undefined> {
   const [rows] = await pool.execute<StageTestAttemptRow[]>(
-    `SELECT * FROM stage_test_attempts WHERE id = ? LIMIT 1`,
+    `SELECT *,
+            UNIX_TIMESTAMP(submitted_at) * 1000 AS submitted_at_ms,
+            UNIX_TIMESTAMP(NOW()) * 1000 AS db_now_ms
+     FROM stage_test_attempts
+     WHERE id = ? LIMIT 1`,
     [attemptId],
   );
   return rows[0];

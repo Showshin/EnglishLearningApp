@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
+    "seed:ml": "tsx scripts/seed-ml-attempts.ts",
     "validate:seeds": "tsx scripts/validate-seeds.ts",
     "db:verify": "node scripts/verify-database-split.mjs"
   },

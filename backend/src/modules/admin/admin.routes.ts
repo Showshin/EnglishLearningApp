@@ -5,6 +5,8 @@ import * as controller from './admin.controller';
 import * as catalog from './admin.catalog.controller';
 import * as users from './admin.users.controller';
 import * as stageTests from './admin.stage-tests.controller';
+import * as placementAdmin from './admin.placement.controller';
+import * as mlAdmin from './admin.ml.controller';
 
 /** Content console. Every route here needs a signed-in admin. */
 export const adminRouter = Router();
@@ -94,3 +96,14 @@ adminRouter.post('/stages/:stageId/question-bank/import', stageTests.importBankQ
 adminRouter.get('/stages/:stageId/question-bank/export', stageTests.exportBankQuestions);
 adminRouter.patch('/question-bank/:questionId', stageTests.updateBankQuestion);
 adminRouter.delete('/question-bank/:questionId', stageTests.deleteBankQuestion);
+
+// Placement Test Governance
+adminRouter.get('/placement/overview', placementAdmin.getPlacementOverview);
+adminRouter.put('/placement/config', placementAdmin.putPlacementConfig);
+adminRouter.get('/placement/questions', placementAdmin.listPlacementQuestions);
+adminRouter.patch('/placement/questions/:questionId', placementAdmin.patchPlacementQuestionFlag);
+
+// Self-hosted ML Model (BKT & HLR) Governance & Hot-Reload Retraining
+adminRouter.get('/ml/status', mlAdmin.getMlStatus);
+adminRouter.post('/ml/retrain', mlAdmin.triggerMlRetrain);
+adminRouter.put('/ml/policy', mlAdmin.putMlPolicy);

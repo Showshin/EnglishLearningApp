@@ -108,6 +108,8 @@ export interface StageTestAttemptRow extends RowDataPacket {
   started_at: Date;
   expires_at: Date;
   submitted_at: Date | null;
+  submitted_at_ms?: number | string | null;
+  db_now_ms?: number | string | null;
 }
 
 export interface UserStageProgressRow extends RowDataPacket {
@@ -137,6 +139,7 @@ export interface StageTestSummary {
   total_lessons: number;
   completed_lesson_pct: number;
   eligible: boolean;
+  jump_ahead_eligible?: boolean;
   eligibility_reason: string | null;
   attempts_count: number;
   best_score: number | null;

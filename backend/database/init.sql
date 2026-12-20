@@ -1,5 +1,6 @@
--- Engorace database bootstrap: schema only. Generated from the current migrated database.
+-- Engorace database bootstrap: clean 44-table schema (MySQL 8 / MariaDB compatible).
 -- Import with: mysql -u <user> -p < backend/database/init.sql
+-- Followed by: mysql -u <user> -p <db_name> < backend/database/seeds.sql
 CREATE DATABASE IF NOT EXISTS `english_learning` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `english_learning`;
 
@@ -257,6 +258,7 @@ CREATE TABLE `questions` (
   `cognitive_level` enum('remember','understand','apply','analyze') NOT NULL DEFAULT 'remember',
   `source_reference` varchar(255) DEFAULT NULL,
   `is_for_final_test` tinyint(1) NOT NULL DEFAULT 0,
+  `is_for_placement` tinyint(1) NOT NULL DEFAULT 1,
   `sort_order` tinyint(3) unsigned NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `archived_at` timestamp NULL DEFAULT NULL,
@@ -264,6 +266,7 @@ CREATE TABLE `questions` (
   UNIQUE KEY `uq_questions_lesson_order` (`lesson_id`,`sort_order`),
   KEY `idx_questions_lesson` (`lesson_id`),
   KEY `idx_questions_stage_final` (`stage_id`,`is_for_final_test`,`archived_at`),
+  KEY `idx_questions_placement` (`is_for_placement`,`cefr_level`,`skill`,`archived_at`),
   KEY `idx_questions_cefr_skill` (`cefr_level`,`skill`,`difficulty_level`),
   CONSTRAINT `fk_questions_lesson` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=609 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -292,6 +295,7 @@ CREATE TABLE `learning_answer_attempts` (
   `response_time_ms` int(10) unsigned DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
+  KEY `idx_learning_attempt_user_date` (`user_id`,`created_at`),
   KEY `idx_learning_attempt_user_correct_date` (`user_id`,`is_correct`,`created_at`),
   KEY `idx_learning_attempt_question` (`question_id`),
   CONSTRAINT `fk_learning_attempt_question` FOREIGN KEY (`question_id`) REFERENCES `questions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -708,4 +712,77 @@ CREATE TABLE `ai_feedback` (
   KEY `idx_ai_feedback_message` (`message_id`),
   CONSTRAINT `fk_ai_feedback_message` FOREIGN KEY (`message_id`) REFERENCES `messages` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=147 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Module: Adaptive Personalization & Mastery-Driven Learning
+-- user_learning_profiles
+CREATE TABLE `user_learning_profiles` (
+  `user_id` bigint(20) unsigned NOT NULL,
+  `goal` enum('general','communication','school','fun') NOT NULL DEFAULT 'general',
+  `daily_minutes` smallint(5) unsigned NOT NULL DEFAULT 10,
+  `target_cefr` enum('A1','A2','B1','B2','C1','C2') NOT NULL DEFAULT 'B1',
+  `diagnosed_cefr` enum('A1','A2','B1','B2','C1','C2') DEFAULT NULL,
+  `focus_skills_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`focus_skills_json`)),
+  `placement_completed_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_user_learning_profiles_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- placement_attempts
+CREATE TABLE `placement_attempts` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `status` enum('in_progress','completed','abandoned') NOT NULL DEFAULT 'in_progress',
+  `current_cefr` enum('A1','A2','B1','B2','C1','C2') NOT NULL DEFAULT 'A2',
+  `current_difficulty` tinyint(3) unsigned NOT NULL DEFAULT 2,
+  `max_questions` tinyint(3) unsigned NOT NULL DEFAULT 20,
+  `asked_items_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`asked_items_json`)),
+  `answers_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`answers_json`)),
+  `skill_breakdown_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`skill_breakdown_json`)),
+  `assigned_cefr` enum('A1','A2','B1','B2','C1','C2') DEFAULT NULL,
+  `unlocked_stage_ids_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`unlocked_stage_ids_json`)),
+  `ai_summary` text DEFAULT NULL,
+  `started_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `completed_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_placement_attempts_user_status` (`user_id`,`status`,`started_at`),
+  CONSTRAINT `fk_placement_attempts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- placement_config
+CREATE TABLE `placement_config` (
+  `id` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `auto_prompt_on_register` tinyint(1) NOT NULL DEFAULT 1,
+  `standard_name` varchar(140) NOT NULL DEFAULT 'CEFR / Cambridge Young Learners & Schools',
+  `vocab_count` tinyint(3) unsigned NOT NULL DEFAULT 5,
+  `grammar_count` tinyint(3) unsigned NOT NULL DEFAULT 5,
+  `listening_count` tinyint(3) unsigned NOT NULL DEFAULT 5,
+  `reading_writing_count` tinyint(3) unsigned NOT NULL DEFAULT 5,
+  `pass_threshold_pct` tinyint(3) unsigned NOT NULL DEFAULT 70,
+  `min_skills_passed` tinyint(3) unsigned NOT NULL DEFAULT 2,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- user_adaptive_decisions (closed-set AI steering audit trail per user & stage)
+CREATE TABLE `user_adaptive_decisions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `stage_id` bigint(20) unsigned NOT NULL,
+  `source` enum('gemini_decision','llm_json','heuristic_fallback') NOT NULL DEFAULT 'heuristic_fallback',
+  `steering_mode` enum('remediate_foundation','reinforce_weakness','standard_balanced','challenge_accelerate') NOT NULL DEFAULT 'standard_balanced',
+  `primary_focus_skill` enum('vocabulary','grammar','listening','speaking','reading_writing','balanced') NOT NULL DEFAULT 'balanced',
+  `difficulty_band` enum('easy_scaffolding','grade_level','stretch_challenge') NOT NULL DEFAULT 'grade_level',
+  `focus_grammar_point` varchar(160) DEFAULT NULL,
+  `confidence` decimal(4,3) NOT NULL DEFAULT 0.000,
+  `evidence_snapshot_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`evidence_snapshot_json`)),
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_uad_user_stage_created` (`user_id`,`stage_id`,`created_at`),
+  CONSTRAINT `fk_uad_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_uad_stage` FOREIGN KEY (`stage_id`) REFERENCES `stages` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 

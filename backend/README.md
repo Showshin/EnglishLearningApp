@@ -43,7 +43,7 @@ SQL và trả HTTP 503 khi cơ sở dữ liệu chưa truy cập được.
 | Nhóm | Đường dẫn |
 | --- | --- |
 | Tài khoản và hồ sơ | `/api/auth` |
-| Lộ trình | `/api/stages`, `/api/lessons`, `/api/progress` |
+| Lộ trình & Đầu vào | `/api/stages`, `/api/lessons`, `/api/progress`, `/api/placement`, `/api/stage-tests` |
 | Ôn tập và thống kê cá nhân | `/api/review`, `/api/analytics` |
 | Video và Sổ từ vựng | `/api/videos`, `/api/vocabulary`, `/api/demo/video` |
 | Dịch | `/api/translate`, `/api/translations` |
@@ -51,12 +51,12 @@ SQL và trả HTTP 503 khi cơ sở dữ liệu chưa truy cập được.
 | Nhận dạng, luyện nói và phát âm | `/api/speech` |
 | Gara, ví, nhiệm vụ và hạng | `/api/shop`, `/api/wallet`, `/api/rewards`, `/api/league`, `/api/ranking`, `/api/badges` |
 | Đấu trường | `/api/battle/summary` và `/socket.io` |
-| Quản trị | `/api/admin` |
+| Quản trị & Mô hình AI | `/api/admin` (gồm `/api/admin/placement/*` và `/api/admin/ml/status`, `/retrain`, `/policy`) |
 
 Các route riêng tư nhận `Authorization: Bearer <JWT>`. Route quản trị yêu cầu
 vai trò `admin`. JSON thường dùng envelope `{ success, data }`. Luồng NDJSON và
 MP3 của các endpoint hỗ trợ có định dạng riêng.
-[Xem cách gắn router](src/app.ts) · [Hợp đồng AI và benchmark](src/modules/ai/README.md)
+[Xem cách gắn router](src/app.ts) · [Thuật toán AI Ba Chiều (BKT · HLR · NLP)](../thuat_toan_ai_ba_chieu.md) · [Hợp đồng AI và benchmark](src/modules/ai/README.md)
 
 ## Cơ sở dữ liệu và kiểm thử
 
@@ -64,7 +64,8 @@ MP3 của các endpoint hỗ trợ có định dạng riêng.
 - Với cơ sở dữ liệu có sẵn, sao lưu trước khi áp dụng những migration còn thiếu
   theo thứ tự ngày. Có thể chạy từng tệp từ thư mục này với
   `npx tsx scripts/apply-migration.ts database/migrations/<tên-tệp>.sql`.
-- `npm run seed:demo` tạo hoặc cập nhật dữ liệu người học demo trong mùa đang hoạt động.
+- `npm run seed:demo` tạo hoặc cập nhật 60 người học demo trong mùa đang hoạt động.
+- `npm run seed:ml` nạp 5.400 lượt trả lời thô (idempotent) cho 60 người học `demo_*` vào `learning_answer_attempts` để chạy `POST /api/admin/ml/retrain` trực tiếp trên MariaDB (`data_source: "real_db"`). Toàn bộ bộ huấn luyện BKT & HLR chạy **100% thuần Node.js/TypeScript** tại `src/modules/admin/admin.ml.service.ts` và nạp nóng `model-weights.json` vào RAM mà không cần cài Python trên máy chủ.
 - `npm run db:verify` dựng lại schema và seed trong DB tạm để đối chiếu số hàng với DB nguồn.
   Script xóa rồi tạo lại DB tạm. Dùng tên kiểm tra riêng, mặc định là
   `english_learning_verify`. [Script kiểm tra](scripts/verify-database-split.mjs)

@@ -188,7 +188,7 @@ test('lesson completion requires every answer to be correct before unlocking the
        WHERE u.email = ? AND a.question_id = ?`,
       [email, speaking.question_id],
     );
-    assert.equal(Number(row.total), 0, 'Read-aloud transcripts are not written to the attempts table.');
+    assert.equal(Number(row.total), 1, 'Speaking attempts are recorded for multi-skill mastery tracking.');
     // The API rejects an empty answers array, so a missing answer can only be exercised
     // when the lesson has another question to submit.
     if (questionIds.length > 1) {

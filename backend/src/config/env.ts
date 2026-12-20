@@ -29,7 +29,7 @@ export const env = {
   // Token Harbor is the primary generative provider (OpenAI-compatible gateway).
   thApiKey: (process.env.TH_API_KEY || '').trim(),
   thApiUrl: process.env.TH_API_URL || 'https://tokenharbor.ai/v1/chat/completions',
-  thModel: process.env.TH_MODEL || 'deepseek-v4.1-flash-1017',
+  thModel: process.env.TH_MODEL || 'deepseek-v4.1-flash:free',
   aiApiKey: process.env.AI_API_KEY || '',
   aiApiUrl: process.env.AI_API_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
   // Fallback chain after Token Harbor: Gemini Flash. Llama is no longer used

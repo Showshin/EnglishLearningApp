@@ -135,3 +135,65 @@ export async function classifyChatIntent(
 
 /** `coach` writes Vietnamese grounded in learner rows; `tutor` writes English. */
 export type ReplyFlavor = 'coach' | 'tutor';
+
+// ── Closed-Set Adaptive Lesson Steering (Zero-Hallucination Question Bank Routing) ──
+
+export const ADAPTIVE_STEERING_MODES = [
+  'remediate_foundation',
+  'reinforce_weakness',
+  'standard_balanced',
+] as const;
+export type AdaptiveSteeringMode = (typeof ADAPTIVE_STEERING_MODES)[number];
+
+export const ADAPTIVE_FOCUS_SKILLS = [
+  'vocabulary',
+  'grammar',
+  'listening',
+  'speaking',
+  'reading_writing',
+  'balanced',
+] as const;
+export type AdaptiveFocusSkill = (typeof ADAPTIVE_FOCUS_SKILLS)[number];
+
+export const ADAPTIVE_DIFFICULTY_BANDS = [
+  'easy_scaffolding',
+  'grade_level',
+] as const;
+export type AdaptiveDifficultyBand = (typeof ADAPTIVE_DIFFICULTY_BANDS)[number];
+
+export type AdaptiveDecisionSource = 'gemini_decision' | 'llm_json' | 'heuristic_fallback';
+
+export interface AdaptiveSteeringDecision {
+  source: AdaptiveDecisionSource;
+  steering_mode: AdaptiveSteeringMode;
+  primary_focus_skill: AdaptiveFocusSkill;
+  difficulty_band: AdaptiveDifficultyBand;
+  focus_grammar_point: string | null;
+  confidence: number;
+}
+
+export interface AdaptiveSteeringEvidenceInput {
+  cefr_level: string;
+  threshold: number;
+  completed_lessons: number;
+  total_lessons: number;
+  goal: string;
+  focus_skills: string[];
+  skills: Array<{
+    skill: string;
+    score: number;
+    evidence_count: number;
+    total_attempts: number;
+    wrong_count: number;
+    error_rate_pct: number;
+    slow_count: number;
+    avg_response_ms: number | null;
+    met: boolean;
+  }>;
+  struggle_grammar_points: string[];
+  struggle_topics: string[];
+  ai_chat_errors: Array<{ feedback_type: string; count: number }>;
+  candidate_grammar_points: string[];
+}
+
+export const MIN_STEERING_CONFIDENCE = 0.6;

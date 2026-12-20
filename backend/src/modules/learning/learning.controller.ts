@@ -49,8 +49,8 @@ export const getLessonQuestions: RequestHandler = async (request, response, next
   try {
     if (!request.auth) throw new HttpError(401, 'Authentication required.');
     const lessonId = parseLessonId(request.params.lessonId);
-    const questions = await learningService.getLessonQuestions(lessonId, request.auth.userId);
-    response.json({ success: true, data: { questions } });
+    const session = await learningService.getLessonSession(lessonId, request.auth.userId);
+    response.json({ success: true, data: session });
   } catch (error) {
     next(error);
   }
@@ -70,7 +70,8 @@ export const checkLessonAnswer: RequestHandler = async (request, response, next)
 export const getProgress: RequestHandler = async (request, response, next) => {
   try {
     if (!request.auth) throw new HttpError(401, 'Authentication required.');
-    const progress = await learningService.getUserProgress(request.auth.userId);
+    const activeOnly = request.query.scope === 'active';
+    const progress = await learningService.getUserProgress(request.auth.userId, { activeOnly });
     response.json({ success: true, data: progress });
   } catch (error) {
     next(error);

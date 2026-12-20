@@ -104,6 +104,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     try {
       const { token: receivedToken, user: receivedUser } = await verifyRegistrationApi(payload);
+      try {
+        sessionStorage.setItem('engorace:just-registered', String(receivedUser.id));
+      } catch {
+        /* storage can be unavailable in private mode */
+      }
       setToken(receivedToken);
       setUser(receivedUser);
       authStorage.setToken(receivedToken);

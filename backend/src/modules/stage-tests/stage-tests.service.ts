@@ -1,6 +1,7 @@
 import { HttpError } from '../../middleware/error-handler';
 import { enqueue as enqueueReviewItem } from '../analytics/review.repository';
-import { isAnswerCorrect, resolveAudioUrl } from '../learning/learning.service';
+import { getStageMasteryMapForUser, isAnswerCorrect, resolveAudioUrl } from '../learning/learning.service';
+import type { StageMasterySummary } from '../learning/adaptive-mastery';
 import type { AnswerRow, SubmittedAnswer } from '../learning/learning.types';
 import {
   buildSkillBreakdown,
@@ -124,11 +125,18 @@ function computeCooldown(
   if (!latestSubmitted || toBool(latestSubmitted.passed) || !latestSubmitted.submitted_at) {
     return { cooldownRemainingSeconds: 0, nextRetakeAt: null };
   }
-  const nextMs = new Date(latestSubmitted.submitted_at).getTime() + cooldownMinutes * 60_000;
-  if (nextMs <= nowMs) return { cooldownRemainingSeconds: 0, nextRetakeAt: null };
+  const latestSubmittedMs = latestSubmitted.submitted_at_ms !== null && latestSubmitted.submitted_at_ms !== undefined
+    ? Number(latestSubmitted.submitted_at_ms)
+    : new Date(latestSubmitted.submitted_at).getTime();
+  const effectiveNowMs = latestSubmitted.db_now_ms !== null && latestSubmitted.db_now_ms !== undefined
+    ? Number(latestSubmitted.db_now_ms)
+    : nowMs;
+  const nextMs = latestSubmittedMs + cooldownMinutes * 60_000;
+  if (nextMs <= effectiveNowMs) return { cooldownRemainingSeconds: 0, nextRetakeAt: null };
+  const remainingSec = Math.ceil((nextMs - effectiveNowMs) / 1000);
   return {
-    cooldownRemainingSeconds: Math.ceil((nextMs - nowMs) / 1000),
-    nextRetakeAt: new Date(nextMs).toISOString(),
+    cooldownRemainingSeconds: remainingSec,
+    nextRetakeAt: new Date(nowMs + remainingSec * 1000).toISOString(),
   };
 }
 
@@ -139,6 +147,7 @@ function buildTestSummary(
   totalLessons: number,
   attempts: StageTestAttemptRow[],
   nowMs: number,
+  mastery?: StageMasterySummary | null,
 ): StageTestSummary {
   const completedPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 100;
   const submitted = attempts.filter((a) => a.status !== 'in_progress');
@@ -157,19 +166,39 @@ function buildTestSummary(
     nowMs,
   );
 
+  // Mastery-driven eligibility:
+  // Unlock the Stage Gate once the learner meets the CEFR mastery floor across all
+  // 5 skills (after min core lessons) OR completes 100% of stage lessons (safety valve).
+  const masteryUnlocked = mastery ? mastery.gate_ready : completedPct >= Number(test.min_lesson_completion_pct);
+
   let eligible = true;
   let eligibilityReason: string | null = null;
   if (stageStatus === 'locked') {
     eligible = false;
     eligibilityReason = 'Chặng này đang bị khóa. Hãy vượt qua bài kiểm tra chặng trước.';
-  } else if (completedPct < Number(test.min_lesson_completion_pct)) {
+  } else if (!masteryUnlocked) {
     eligible = false;
-    eligibilityReason = `Hoàn thành tối thiểu ${test.min_lesson_completion_pct}% bài học trong chặng để mở bài kiểm tra (hiện tại ${completedPct}%).`;
+    if (mastery) {
+      const missingSkills = mastery.skills
+        .filter((s) => !s.met)
+        .slice(0, 3)
+        .map((s) => s.label_vi)
+        .join(', ');
+      eligibilityReason = `Đạt ${mastery.met_count}/${mastery.total_skills} kỹ năng chuẩn ${mastery.cefr_level} (≥ ${mastery.threshold}%). Cần củng cố thêm: ${missingSkills}.`;
+    } else {
+      eligibilityReason = `Hoàn thành tối thiểu ${test.min_lesson_completion_pct}% bài học trong chặng để mở bài kiểm tra (hiện tại ${completedPct}%).`;
+    }
   } else if (!activeAttempt && cooldownRemainingSeconds > 0) {
     eligible = false;
     const mins = Math.ceil(cooldownRemainingSeconds / 60);
     eligibilityReason = `Vui lòng ôn tập và thử lại sau ${mins} phút.`;
   }
+
+  const jumpAheadEligible =
+    stageStatus !== 'locked'
+    && stageStatus !== 'completed'
+    && !passed
+    && (Boolean(activeAttempt) || cooldownRemainingSeconds === 0);
 
   return {
     id: Number(test.id),
@@ -187,6 +216,7 @@ function buildTestSummary(
     total_lessons: totalLessons,
     completed_lesson_pct: completedPct,
     eligible,
+    jump_ahead_eligible: jumpAheadEligible,
     eligibility_reason: eligibilityReason,
     attempts_count: submitted.length,
     best_score: bestScore,
@@ -200,6 +230,7 @@ function buildTestSummary(
 export async function getStageTestSummariesForUser(
   userId: number,
   stageStatuses: Map<number, UserStageStatusInfo>,
+  masteryMap?: Map<number, StageMasterySummary>,
 ): Promise<Map<number, StageTestSummary>> {
   const [tests, completions, attempts] = await Promise.all([
     repo.getPublishedStageTestsAll(),
@@ -232,6 +263,7 @@ export async function getStageTestSummariesForUser(
         Number(comp?.total_lessons ?? 0),
         attemptsByTest.get(Number(test.id)) ?? [],
         nowMs,
+        masteryMap?.get(stageId) ?? null,
       ),
     );
   }
@@ -265,9 +297,10 @@ export async function getStageTestForLearner(userId: number, stageId: number): P
   const test = await repo.getPublishedStageTestByStage(stageId);
   if (!test) throw new HttpError(404, 'Chặng này chưa có bài kiểm tra được xuất bản.');
 
-  const [completions, attempts] = await Promise.all([
+  const [completions, attempts, masteryMap] = await Promise.all([
     repo.getStageLessonCompletion(userId, stageId),
     repo.getUserAttemptsForTest(userId, Number(test.id)),
+    getStageMasteryMapForUser(userId, stageId),
   ]);
   const comp = completions[0];
   const summary = buildTestSummary(
@@ -277,6 +310,7 @@ export async function getStageTestForLearner(userId: number, stageId: number): P
     Number(comp?.total_lessons ?? 0),
     attempts,
     Date.now(),
+    masteryMap.get(stageId) ?? null,
   );
 
   return {
@@ -348,6 +382,7 @@ function hydrateAttemptQuestions(
 export async function startStageTestAttempt(
   userId: number,
   stageId: number,
+  mode: 'standard' | 'jump_ahead' = 'standard',
 ): Promise<StartedAttemptResponse> {
   await assertStageUnlocked(userId, stageId);
 
@@ -356,19 +391,26 @@ export async function startStageTestAttempt(
     throw new HttpError(404, 'Chặng này chưa có bài kiểm tra được xuất bản.');
   }
 
-  const [completions, attempts] = await Promise.all([
+  const [completions, attempts, masteryMap] = await Promise.all([
     repo.getStageLessonCompletion(userId, stageId),
     repo.getUserAttemptsForTest(userId, Number(test.id)),
+    getStageMasteryMapForUser(userId, stageId),
   ]);
   const comp = completions[0];
   const totalLessons = Number(comp?.total_lessons ?? 0);
   const completedLessons = Number(comp?.completed_lessons ?? 0);
-  const completedPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 100;
+  const mastery = masteryMap.get(stageId);
+  const gateUnlocked = mastery
+    ? mastery.gate_ready
+    : (totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 100) >= Number(test.min_lesson_completion_pct);
 
-  if (completedPct < Number(test.min_lesson_completion_pct)) {
+  if (mode !== 'jump_ahead' && !gateUnlocked) {
+    const missingSkills = mastery?.skills.filter((s) => !s.met).slice(0, 3).map((s) => s.label_vi).join(', ');
     throw new HttpError(
       403,
-      `Bạn cần hoàn thành tối thiểu ${test.min_lesson_completion_pct}% bài học của chặng này trước khi làm bài kiểm tra (hiện tại ${completedPct}%).`,
+      mastery
+        ? `Cần đạt chuẩn (${mastery.threshold}%+) ở các kỹ năng trước khi thi qua chủ đề (còn thiếu: ${missingSkills || 'bài nền'}). Bạn cũng có thể chọn Thi học vượt chủ đề.`
+        : `Bạn cần hoàn thành tối thiểu ${test.min_lesson_completion_pct}% bài học của chủ đề này trước khi làm bài kiểm tra.`,
       ['LESSONS_INCOMPLETE'],
     );
   }
@@ -440,9 +482,10 @@ export async function startStageTestAttempt(
     completedStageLessons.map((l) => l.topic.trim().toLowerCase()).filter(Boolean),
   );
 
-  // Only include questions from lessons/topics already studied so unstudied lessons are never tested
+  // In standard mode, only include questions from lessons/topics already studied so unstudied lessons are never tested.
+  // In jump_ahead mode, test across the full topic bank to prove mastery of the whole topic.
   let pool = fullPool;
-  if (completedStageLessons.length > 0 && completedStageLessons.length < totalLessons) {
+  if (mode !== 'jump_ahead' && completedStageLessons.length > 0 && completedStageLessons.length < totalLessons) {
     const studiedPool = fullPool.filter((q) => {
       if (q.lesson_id !== null) return completedLessonIds.has(Number(q.lesson_id));
       if (!q.topic) return true;

@@ -1,6 +1,8 @@
 import { REVIEW_SESSION_LIMIT } from '../analytics/review.scheduler';
 import type { ShopItem } from '../gamification/gamification.types';
-import { buildLessonStates } from '../learning/learning.service';
+import { applyStageGating, buildLessonStates } from '../learning/learning.service';
+import type { StageMasterySummary } from '../learning/adaptive-mastery';
+import type { UserLearningProfile } from '../placement/placement.types';
 import { normalizeDestination, normalizeOperationRequest } from './ai.language';
 import type { BuddyLanguage } from './ai.language';
 import type { StudyStats } from './ai.repository';
@@ -16,10 +18,19 @@ import type {
   StudyStep,
 } from './ai.types';
 
-type LessonProgress = Pick<StudyStats, 'lessons' | 'completedLessonIds'>;
+type LessonProgress = Pick<StudyStats, 'lessons' | 'completedLessonIds' | 'unlockedStageIds' | 'completedStageIds'>;
 
 function lessonStates(stats: LessonProgress) {
-  return buildLessonStates(stats.lessons.map(({ id }) => id), new Set(stats.completedLessonIds));
+  const base = buildLessonStates(stats.lessons.map(({ id }) => id), new Set(stats.completedLessonIds));
+  if (stats.unlockedStageIds && stats.unlockedStageIds.length > 0 && stats.lessons.every((l) => l.stageId !== undefined)) {
+    return applyStageGating(
+      base,
+      stats.lessons.map((l) => ({ id: l.id, stage_id: Number(l.stageId) })),
+      new Set(stats.unlockedStageIds),
+      new Set(stats.completedStageIds ?? []),
+    );
+  }
+  return base;
 }
 
 export function pickNextLesson(stats: StudyStats): StudySnapshot['nextLesson'] {
@@ -62,18 +73,39 @@ export function toStudySnapshot(learner: StudyLearnerContext, stats: StudyStats)
   };
 }
 
+export interface StudyPlanAdaptiveContext {
+  profile?: UserLearningProfile | null;
+  activeStageMastery?: StageMasterySummary | null;
+}
+
+const GOAL_LABELS_VI: Record<string, string> = {
+  general: 'Làm quen & Cơ bản',
+  communication: 'Nghe & Nói tự tin',
+  school: 'Học tốt trên lớp',
+  fun: 'Vừa học vừa chơi',
+};
+
 /** Steps are computed from database rows, never invented by the model. */
-export function buildStudyPlan(snapshot: StudySnapshot, stats: StudyStats): StudyStep[] {
+export function buildStudyPlan(
+  snapshot: StudySnapshot,
+  stats: StudyStats,
+  adaptive?: StudyPlanAdaptiveContext,
+): StudyStep[] {
   const steps: StudyStep[] = [];
+  const profile = adaptive?.profile ?? null;
+  const mastery = adaptive?.activeStageMastery ?? null;
   const next = snapshot.nextLesson;
 
   if (next) {
+    const goalTag = profile ? ` • Mục tiêu: ${GOAL_LABELS_VI[profile.goal] ?? profile.goal}` : '';
+    const cefrTag = profile?.diagnosed_cefr ? ` (Trình độ ${profile.diagnosed_cefr} → ${profile.target_cefr})` : '';
+    const adaptiveHint = mastery && !mastery.gate_ready ? ` ${mastery.adaptive_focus_note_vi}` : '';
     steps.push({
       id: 'next-lesson',
       kind: 'lesson',
       title: `Học bài ${next.title}`,
-      reason: `Bài tiếp theo đang mở trong lộ trình (${snapshot.completedLessons}/${snapshot.totalLessons} bài đã xong).`,
-      minutes: 12,
+      reason: `Bước tiếp theo trong lộ trình linh hoạt (${snapshot.completedLessons}/${snapshot.totalLessons} bài đã xong)${cefrTag}${goalTag}.${adaptiveHint}`,
+      minutes: profile ? Math.min(15, Math.max(6, Math.round(profile.daily_minutes * 0.55))) : 12,
       target: { tab: 'study', lessonId: next.id, lessonTitle: next.title },
     });
   } else {
@@ -125,13 +157,16 @@ export function buildStudyPlan(snapshot: StudySnapshot, stats: StudyStats): Stud
     });
   }
 
-  if (steps.length < 3 && snapshot.nextVideo && !steps.some((step) => step.kind === 'video')) {
+  const prefersListening = Boolean(profile?.focus_skills?.includes('listening'));
+  if ((steps.length < 3 || prefersListening) && snapshot.nextVideo && !steps.some((step) => step.kind === 'video')) {
     steps.push({
       id: 'next-video',
       kind: 'video',
       title: `Luyện nghe: ${snapshot.nextVideo.title}`,
-      reason: 'Một video chưa hoàn thành. Luyện nghe 1 đoạn sau khi học bài mới.',
-      minutes: 10,
+      reason: prefersListening
+        ? 'Phù hợp kỹ năng trọng tâm Nghe hiểu trong hồ sơ mục tiêu của bạn.'
+        : 'Một video chưa hoàn thành. Luyện nghe 1 đoạn sau khi học bài mới.',
+      minutes: profile ? Math.min(12, Math.max(5, Math.round(profile.daily_minutes * 0.35))) : 10,
       target: { tab: 'videos', videoId: snapshot.nextVideo.id },
     });
   }

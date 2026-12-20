@@ -1,3 +1,12 @@
+import type {
+  CefrLevel,
+  MasterySkillAxis,
+  QuestionSkill,
+  StageMasterySummary,
+  StagePersonalizationBadge,
+  UserLearningProfile,
+} from './adaptive'
+
 export type LessonStatus = 'locked' | 'unlocked' | 'available' | 'completed'
 
 export interface LessonState {
@@ -14,6 +23,8 @@ export interface Lesson {
   sort_order: number
   state: LessonState
   total_questions: number
+  ai_recommended?: boolean
+  ai_reason?: string | null
 }
 
 export type StageProgressStatus = 'locked' | 'unlocked' | 'in_progress' | 'completed'
@@ -39,6 +50,7 @@ export interface StageTestSummary {
   total_lessons: number
   completed_lesson_pct: number
   eligible: boolean
+  jump_ahead_eligible?: boolean
   eligibility_reason: string | null
   attempts_count: number
   best_score: number | null
@@ -64,6 +76,8 @@ export interface Stage {
   stage_status?: StageProgressStatus
   stage_best_score?: number | null
   stage_test?: StageTestSummary | null
+  stage_badge?: StagePersonalizationBadge | null
+  stage_mastery?: StageMasterySummary | null
   lessons: Lesson[]
 }
 
@@ -149,6 +163,7 @@ export interface StageTestAttemptResult {
 export interface UserProgress {
   completed_lesson_ids: number[]
   total_xp: number
+  profile?: UserLearningProfile
   stages: Stage[]
 }
 
@@ -158,11 +173,37 @@ export interface AnswerOption {
   sort_order: number
 }
 
+export interface LessonBriefingKeyItem {
+  phrase: string
+  explanation: string | null
+  skill: MasterySkillAxis
+}
+
+export interface LessonBriefing {
+  topic: string
+  cefr_level: CefrLevel
+  adaptive_mode: 'standard' | 'targeted'
+  decision_source?: 'gemini_decision' | 'llm_json' | 'heuristic_fallback'
+  steering_mode?: 'remediate_foundation' | 'reinforce_weakness' | 'standard_balanced'
+  adaptive_banner_vi: string
+  adaptive_banner_en: string
+  weak_skills: MasterySkillAxis[]
+  skill_mix: Array<{ skill: MasterySkillAxis; label_vi: string; label_en: string; count: number }>
+  key_items: LessonBriefingKeyItem[]
+  grammar_tips: string[]
+}
+
 export interface Question {
   id: number
   question_text: string
   question_type: 'multiple_choice' | 'fill_choice' | 'listen_choice' | 'word_order'
     | 'listening' | 'fill_blank' | 'translate' | 'speaking'
+  morphed_from_type?: 'multiple_choice' | 'fill_choice' | 'listen_choice' | 'word_order'
+    | 'listening' | 'fill_blank' | 'translate' | 'speaking'
+  adaptive_tag?: 'hlr_review'
+  review_recall_pct?: number
+  skill?: QuestionSkill
+  difficulty_level?: number
   explanation: string | null
   audio_url: string | null
   word_bank: string[]
@@ -171,15 +212,23 @@ export interface Question {
   answers: AnswerOption[]
 }
 
+export interface LessonSessionData {
+  questions: Question[]
+  briefing?: LessonBriefing | null
+}
+
 export interface CheckAnswerFeedback {
   is_correct: boolean
   correct_answer: string
   meaning_vi: string | null
+  error_tag?: string | null
+  error_hint_vi?: string | null
 }
 
 export interface SubmittedAnswer {
   questionId: number
   answer: string
+  renderedType?: Question['question_type']
 }
 
 export interface LessonBadge {

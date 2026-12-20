@@ -1,4 +1,4 @@
-export const ADMIN_VIEWS = ['overview', 'content', 'stage-tests', 'videos', 'shop', 'arena', 'users', 'stats'] as const
+export const ADMIN_VIEWS = ['overview', 'content', 'stage-tests', 'placement', 'videos', 'shop', 'arena', 'users', 'stats'] as const
 export type AdminViewId = typeof ADMIN_VIEWS[number]
 
 export function adminPath(view: AdminViewId): string {

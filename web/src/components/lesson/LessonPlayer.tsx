@@ -16,7 +16,7 @@ import {
 import type { LessonRun } from '../../utils/lessonRun'
 import {
   checkLessonAnswerApi,
-  getLessonQuestionsApi,
+  getLessonSessionApi,
   submitLessonCompletionApi,
 } from '../../services/learningService'
 import type {
@@ -196,7 +196,7 @@ function QuestionBody({
   onCorrect,
   onWrong,
 }: QuestionBodyProps) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const isSpeaking = question.question_type === 'speaking'
   const { remainingMs, setMuted } = useSpeakingMode(isSpeaking)
   const isTypingSpeech = isSpeaking && remainingMs > 0
@@ -222,27 +222,31 @@ function QuestionBody({
   const [playing, setPlaying] = useState(false)
   const [audioTime, setAudioTime] = useState(0)
   const [audioLength, setAudioLength] = useState(0)
+  const [ttsProgress, setTtsProgress] = useState(0)
   const [slow, setSlow] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const ttsPlayerRef = useRef<HTMLAudioElement | null>(null)
   const actionRef = useRef<HTMLButtonElement | null>(null)
   // QuestionBody is keyed per question, so mount time is the moment the
   // question appeared. That makes the timing sample belong to this question.
   const shownAtRef = useRef(0)
+  const isTtsAudio = Boolean(question.audio_url?.startsWith('tts:'))
+  const ttsText = isTtsAudio ? (question.audio_url ?? '').slice(4).trim() : ''
 
   useEffect(() => {
     shownAtRef.current = Date.now()
     const sample = audioRef.current
     return () => {
-      if (!isSpeaking) return
       sample?.pause()
-      stopSpeaking()
+      if (isSpeaking || isTtsAudio) stopSpeaking()
     }
-  }, [isSpeaking])
+  }, [isSpeaking, isTtsAudio])
 
   // "Chậm" plays the clip at 0.7× so learners can catch each sound.
   useEffect(() => {
     const audio = audioRef.current
     if (audio) audio.playbackRate = slow ? 0.7 : 1
+    if (ttsPlayerRef.current) ttsPlayerRef.current.playbackRate = slow ? 0.7 : 1
   }, [slow, question.audio_url])
 
   const selectedOption = options.find((option) => option.id === selectedOptionId) ?? null
@@ -269,7 +273,39 @@ function QuestionBody({
     checked && feedback !== null && !feedback.is_correct && selectedOptionId === option.id
   )
 
+  function playTtsAudio() {
+    if (!ttsText) return
+    setTtsProgress(0)
+    speakText(ttsText, 'en', {
+      onStart: () => setPlaying(true),
+      onProgress: (ratio) => setTtsProgress(ratio),
+      onPlayback: (player) => {
+        ttsPlayerRef.current = player
+        if (player) player.playbackRate = slow ? 0.7 : 1
+      },
+      onEnd: () => {
+        ttsPlayerRef.current = null
+        setPlaying(false)
+        setTtsProgress(0)
+      },
+      onStop: () => {
+        ttsPlayerRef.current = null
+        setPlaying(false)
+        setTtsProgress(0)
+      },
+    })
+  }
+
   function toggleAudio() {
+    if (isTtsAudio) {
+      if (playing) {
+        stopSpeaking()
+        setPlaying(false)
+      } else {
+        playTtsAudio()
+      }
+      return
+    }
     const audio = audioRef.current
     if (!audio) return
     audio.playbackRate = slow ? 0.7 : 1
@@ -282,6 +318,11 @@ function QuestionBody({
   }
 
   function replayAudio() {
+    if (isTtsAudio) {
+      stopSpeaking()
+      playTtsAudio()
+      return
+    }
     const audio = audioRef.current
     if (!audio) return
     audio.playbackRate = slow ? 0.7 : 1
@@ -312,13 +353,14 @@ function QuestionBody({
     setChecking(true)
     setInlineError(null)
     audioRef.current?.pause()
-    if (isSpeaking) stopSpeaking()
+    if (isSpeaking || isTtsAudio) stopSpeaking()
     try {
       const result = await checkLessonAnswerApi(
         lessonId,
         question.id,
         submitted,
         Date.now() - shownAtRef.current,
+        question.question_type,
       )
       setCheckedAnswer(submitted)
       setFeedback(result)
@@ -407,6 +449,15 @@ function QuestionBody({
               <KindIcon kind={kind} />
               {kind}
             </span>
+            {question.adaptive_tag === 'hlr_review' && (
+              <span
+                className="lesson-review-chip"
+                title={lang === 'en' ? 'Spaced review from an earlier lesson' : 'Ôn lại bài cũ để chống quên'}
+              >
+                <ArrowClockwise size={13} weight="bold" aria-hidden="true" />
+                {lang === 'en' ? 'Review' : 'Ôn lại'}
+              </span>
+            )}
             {attempt > 1 && <span className="lesson-redo-chip">Làm lại lần {attempt}</span>}
             <span className="lesson-topic">{lessonTitle}</span>
           </div>
@@ -416,22 +467,24 @@ function QuestionBody({
           {hasAudio && (
             question.audio_url ? (
               <div className={`lesson-audio${playing ? ' is-playing' : ''}`}>
-                <audio
-                  ref={audioRef}
-                  src={question.audio_url}
-                  preload="metadata"
-                  onPlay={() => setPlaying(true)}
-                  onPause={() => setPlaying(false)}
-                  onEnded={() => {
-                    setPlaying(false)
-                    setAudioTime(0)
-                  }}
-                  onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)}
-                  onLoadedMetadata={(event) => {
-                    event.currentTarget.playbackRate = slow ? 0.7 : 1
-                    setAudioLength(event.currentTarget.duration)
-                  }}
-                />
+                {!isTtsAudio && (
+                  <audio
+                    ref={audioRef}
+                    src={question.audio_url}
+                    preload="metadata"
+                    onPlay={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
+                    onEnded={() => {
+                      setPlaying(false)
+                      setAudioTime(0)
+                    }}
+                    onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)}
+                    onLoadedMetadata={(event) => {
+                      event.currentTarget.playbackRate = slow ? 0.7 : 1
+                      setAudioLength(event.currentTarget.duration)
+                    }}
+                  />
+                )}
                 <div className="lesson-audio-row">
                   <button
                     type="button"
@@ -452,7 +505,9 @@ function QuestionBody({
                     Chậm
                   </button>
                   <span className="lesson-audio-time">
-                    {formatSeconds(audioTime)} / {formatSeconds(audioLength)}
+                    {isTtsAudio
+                      ? (playing ? 'Đang phát giọng đọc…' : 'Nhấn để nghe')
+                      : `${formatSeconds(audioTime)} / ${formatSeconds(audioLength)}`}
                   </span>
                   <button
                     type="button"
@@ -464,7 +519,11 @@ function QuestionBody({
                   </button>
                 </div>
                 <div className="lesson-audio-track">
-                  <span style={{ width: `${audioLength ? (audioTime / audioLength) * 100 : 0}%` }} />
+                  <span
+                    style={{
+                      width: `${isTtsAudio ? ttsProgress * 100 : (audioLength ? (audioTime / audioLength) * 100 : 0)}%`,
+                    }}
+                  />
                 </div>
               </div>
             ) : (
@@ -685,12 +744,19 @@ function QuestionBody({
                 {feedback.is_correct
                   ? (feedback.meaning_vi && <p>{feedback.meaning_vi}</p>)
                   : (
-                    <p>
-                      Đáp án đúng: <strong>{feedback.correct_answer}</strong>
-                      {heartsLeft > 0
-                        ? ' · Câu này sẽ quay lại sau vài câu nữa.'
-                        : ' · Đó là trái tim cuối cùng của lượt này.'}
-                    </p>
+                    <>
+                      <p>
+                        Đáp án đúng: <strong>{feedback.correct_answer}</strong>
+                        {heartsLeft > 0
+                          ? ' · Câu này sẽ quay lại sau vài câu nữa.'
+                          : ' · Đó là trái tim cuối cùng của lượt này.'}
+                      </p>
+                      {feedback.error_hint_vi && (
+                        <p className="lesson-error-hint" style={{ marginTop: 4, fontSize: '0.88em', opacity: 0.92 }}>
+                          {feedback.error_hint_vi}
+                        </p>
+                      )}
+                    </>
                   )}
               </div>
             </div>
@@ -747,9 +813,10 @@ export function LessonPlayer({
     if (!token) return
     let active = true
     startedAtRef.current = Date.now()
-    getLessonQuestionsApi(lessonId)
-      .then((data) => {
+    getLessonSessionApi(lessonId)
+      .then((session) => {
         if (!active) return
+        const data = session.questions
         setRun(startLessonRun(data))
         setQuestionById(Object.fromEntries(data.map((question) => [question.id, question])))
         setMissedIds([])
@@ -800,7 +867,7 @@ export function LessonPlayer({
     if (!currentQuestion) return
     const nextLog = [
       ...answersLog.filter((entry) => entry.questionId !== currentQuestion.id),
-      { questionId: currentQuestion.id, answer },
+      { questionId: currentQuestion.id, answer, renderedType: currentQuestion.question_type },
     ]
     setAnswersLog(nextLog)
 

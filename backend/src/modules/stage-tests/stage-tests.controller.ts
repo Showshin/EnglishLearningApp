@@ -45,7 +45,11 @@ export const startStageTestAttempt: RequestHandler = async (request, response, n
   try {
     if (!request.auth) throw new HttpError(401, 'Authentication required.');
     const stageId = parsePositiveId(request.params.stageId, 'stage ID');
-    const attempt = await service.startStageTestAttempt(request.auth.userId, stageId);
+    const rawMode = typeof request.body === 'object' && request.body !== null
+      ? (request.body as Record<string, unknown>).mode
+      : undefined;
+    const mode = rawMode === 'jump_ahead' ? 'jump_ahead' : 'standard';
+    const attempt = await service.startStageTestAttempt(request.auth.userId, stageId, mode);
     response.status(201).json({ success: true, data: { attempt } });
   } catch (error) {
     next(error);

@@ -1,3 +1,5 @@
+import type { UserLearningProfile } from '../placement/placement.types';
+
 export const AI_TOPICS = [
   'DAILY_CONVERSATION',
   'TRAVEL',
@@ -120,6 +122,7 @@ export interface StudyPlan {
   snapshot: StudySnapshot;
   steps: StudyStep[];
   aiNote: string | null;
+  profile?: UserLearningProfile;
   generatedAt: string;
 }
 

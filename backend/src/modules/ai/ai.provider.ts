@@ -73,7 +73,7 @@ function supportsStreaming(apiUrl: string): boolean {
 }
 
 function supportsBriefReasoning(target: ModelTarget): boolean {
-  return target.name === 'Token Harbor' && /^deepseek-v4\.1-flash-1017\b/.test(target.model);
+  return target.name === 'Token Harbor' && /^deepseek-v4\.1-flash(?:[:\-]|$)/.test(target.model);
 }
 
 function primaryTimeoutMs(remaining: number, buddy: boolean, hasFallback: boolean): number {

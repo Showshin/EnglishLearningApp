@@ -3,6 +3,7 @@ import type {
   AnswerOption,
   CheckAnswerFeedback,
   CompleteLessonResult,
+  LessonSessionData,
   Question,
   StageTestAttemptResult,
   StageTestSummary,
@@ -12,11 +13,15 @@ import type {
 } from '../types/learning'
 
 export async function getProgressApi(): Promise<UserProgress> {
-  return requestApi<UserProgress>('/api/progress')
+  return requestApi<UserProgress>('/api/progress?scope=active')
+}
+
+export async function getLessonSessionApi(lessonId: number): Promise<LessonSessionData> {
+  return requestApi<LessonSessionData>(`/api/lessons/${lessonId}/questions`)
 }
 
 export async function getLessonQuestionsApi(lessonId: number): Promise<Question[]> {
-  const data = await requestApi<{ questions: Question[] }>(`/api/lessons/${lessonId}/questions`)
+  const data = await getLessonSessionApi(lessonId)
   return data.questions
 }
 
@@ -25,10 +30,11 @@ export async function checkLessonAnswerApi(
   questionId: number,
   answer: string,
   responseMs?: number,
+  renderedType?: Question['question_type'],
 ): Promise<CheckAnswerFeedback> {
   return requestApi<CheckAnswerFeedback>(
     `/api/lessons/${lessonId}/questions/${questionId}/check`,
-    { method: 'POST', body: JSON.stringify({ answer, responseMs }) },
+    { method: 'POST', body: JSON.stringify({ answer, responseMs, renderedType }) },
   )
 }
 
@@ -59,10 +65,13 @@ export async function getStageTestApi(stageId: number): Promise<{
   return requestApi(`/api/stages/${stageId}/test`)
 }
 
-export async function startStageTestAttemptApi(stageId: number): Promise<StartedStageTestAttempt> {
+export async function startStageTestAttemptApi(
+  stageId: number,
+  mode: 'standard' | 'jump_ahead' = 'standard',
+): Promise<StartedStageTestAttempt> {
   const data = await requestApi<{ attempt: StartedStageTestAttempt }>(
     `/api/stages/${stageId}/test/attempts`,
-    { method: 'POST' },
+    { method: 'POST', body: JSON.stringify({ mode }) },
   )
   return data.attempt
 }

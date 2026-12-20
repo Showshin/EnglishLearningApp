@@ -31,6 +31,8 @@ interface RouteMapCardProps {
   /** `visual_key` of the equipped car skin; omitted falls back to the classic car. */
   carKey?: string | null
   carStyle?: Record<string, string | null> | null
+  /** Currently visible stage index for windowed lazy rendering of offscreen stage scenes. */
+  visibleStageIndex?: number
 }
 
 function luminance(hex: string): number {
@@ -72,6 +74,13 @@ type MarkerIconName =
   | 'megaphone'
   | 'pencil'
   | 'trophy'
+  | 'palette'
+  | 'paw'
+  | 'home'
+  | 'sun'
+  | 'music'
+  | 'rocket'
+  | 'globe'
 
 const MARKER_ICONS: Record<string, MarkerIconName> = {
   Greetings: 'chat',
@@ -108,6 +117,53 @@ const MARKER_ICONS: Record<string, MarkerIconName> = {
   Rhetoric: 'megaphone',
   Masterclass: 'trophy',
   Literature: 'book',
+  // Expanded CEFR curriculum topics (18 additional lessons)
+  'Colors & Animals': 'star',
+  'Home & Classroom': 'book',
+  'Basic Actions & Can': 'check',
+  'Weather & Clothes': 'leaf',
+  'Places & Directions': 'bus',
+  'Past Stories': 'book',
+  'Life Experiences': 'plane',
+  'Future Plans': 'target',
+  'Sports & Advice': 'heart',
+  'Passive & Reporting': 'megaphone',
+  'Imaginary Worlds': 'star',
+  'Relative Clauses': 'pencil',
+  'Inversion & Emphasis': 'megaphone',
+  'Science & Innovation': 'laptop',
+  'Critical Reading': 'book',
+  'Nuance & Precision': 'target',
+  'Idiomatic Syntax': 'chat',
+  'Proficiency Synthesis': 'trophy',
+  'Grand Mastery Synthesis': 'trophy',
+}
+
+function resolveMarkerIcon(topic: string, title = ''): MarkerIconName {
+  if (MARKER_ICONS[topic]) return MARKER_ICONS[topic]
+  const s = `${topic} ${title}`.toLowerCase()
+  if (/\b(review|synthesis|mastery|recap|tổng hợp|ôn tập)\b/.test(s)) return 'trophy'
+  if (/\b(color|shape|art|craft|fabric|pattern|màu|hình dạng|thủ công)\b/.test(s)) return 'palette'
+  if (/\b(pet|animal|farm|zoo|dinosaur|species|marine|thú cưng|động vật|khủng long)\b/.test(s)) return 'paw'
+  if (/\b(room|house|home|furniture|kitchen|desk|garden|balcony|nhà|phòng|bếp)\b/.test(s)) return 'home'
+  if (/\b(weather|season|sun|rain|wind|climate|forecast|thời tiết|mùa)\b/.test(s)) return 'sun'
+  if (/\b(cloth|costume|wear|trang phục|quần áo)\b/.test(s)) return 'bag'
+  if (/\b(music|instrument|festival|tet|christmas|birthday|party|mid-autumn|cinema|lễ hội|nhạc|sinh nhật)\b/.test(s)) return 'music'
+  if (/\b(space|solar|planet|experiment|invention|science|vũ trụ|khoa học|thí nghiệm)\b/.test(s)) return 'rocket'
+  if (/\b(global|society|civic|world|culture|etiquette|xã hội|toàn cầu|văn hóa)\b/.test(s)) return 'globe'
+  if (/\b(family|friend|feeling|personality|appearance|gia đình|bạn bè|cảm xúc)\b/.test(s)) return 'family'
+  if (/\b(food|meal|snack|eat|drink|ẩm thực|ăn)\b/.test(s)) return 'food'
+  if (/\b(health|doctor|sleep|hygiene|first aid|exercise|body|wellness|sức khỏe|bác sĩ)\b/.test(s)) return 'heart'
+  if (/\b(sport|hobby|toy|game|park|playground|outdoor|weekend|thể thao|đồ chơi|sở thích)\b/.test(s)) return 'gamepad'
+  if (/\b(bus|metro|traffic|street|direction|town|city|giao thông|đường phố)\b/.test(s)) return 'bus'
+  if (/\b(airport|travel|abroad|du lịch|sân bay)\b/.test(s)) return 'plane'
+  if (/\b(school|class|study|book|comic|comic|education|scholarship|learning|học|lớp|sách)\b/.test(s)) return 'book'
+  if (/\b(tech|digital|device|online|ai|data|smart|internet|công nghệ|số)\b/.test(s)) return 'laptop'
+  if (/\b(nature|eco|forest|ocean|water|energy|recycl|green|plant|thiên nhiên|môi trường|tái chế)\b/.test(s)) return 'leaf'
+  if (/\b(career|cv|interview|entrepreneur|work|team|nghề|phỏng vấn)\b/.test(s)) return 'briefcase'
+  if (/\b(argument|rhetoric|fallac|negotiat|disagree|defense|media|lập luận|phản biện)\b/.test(s)) return 'megaphone'
+  if (/\b(time|schedule|thời gian)\b/.test(s)) return 'clock'
+  return 'star'
 }
 
 function MarkerIcon({ name, color }: { name: MarkerIconName; color: string }) {
@@ -184,6 +240,64 @@ function MarkerIcon({ name, color }: { name: MarkerIconName; color: string }) {
           {...line}
           d="M0-8L2.4-2.4L8-2L4 2L5 8L0 5L-5 8L-4 2L-8-2L-2.4-2.4Z"
         />
+      )
+    case 'palette':
+      return (
+        <g {...line}>
+          <path d="M0-8.5C4.8-8.5 8.5-4.8 8.5 0C8.5 2.4 6.8 3.6 4.8 3.6H3.4C2.2 3.6 1.5 4.4 1.5 5.4C1.5 6.9.4 8.2-1.4 8.2C-5.6 8.2-8.5 4.6-8.5 0C-8.5-4.8-4.8-8.5 0-8.5Z" />
+          <circle cx="-3.5" cy="-2.5" r="1.1" fill={color} stroke="none" />
+          <circle cx="0" cy="-4.3" r="1.1" fill={color} stroke="none" />
+          <circle cx="3.6" cy="-2.2" r="1.1" fill={color} stroke="none" />
+        </g>
+      )
+    case 'paw':
+      return (
+        <g {...line}>
+          <path d="M-4.5 5C-4.5 1.8-2.4 0 0 0C2.4 0 4.5 1.8 4.5 5C4.5 6.8 3 7.8 0 7.8C-3 7.8-4.5 6.8-4.5 5Z" />
+          <circle cx="-5.5" cy="-1.5" r="1.7" />
+          <circle cx="-2" cy="-4.8" r="1.7" />
+          <circle cx="2" cy="-4.8" r="1.7" />
+          <circle cx="5.5" cy="-1.5" r="1.7" />
+        </g>
+      )
+    case 'home':
+      return (
+        <g {...line}>
+          <path d="M-8 0L0-7.5L8 0" />
+          <path d="M-6-1.5V7.5H6V-1.5" />
+          <path d="M-2 7.5V2.5H2V7.5" />
+        </g>
+      )
+    case 'sun':
+      return (
+        <g {...line}>
+          <circle r="4" />
+          <path d="M0-8.5V-6.5M0 6.5V8.5M-8.5 0H-6.5M6.5 0H8.5M-6-6L-4.6-4.6M4.6 4.6L6 6M6-6L4.6-4.6M-4.6 4.6L-6 6" />
+        </g>
+      )
+    case 'music':
+      return (
+        <g {...line}>
+          <path d="M-3 5V-5.5L6-7.5V3" />
+          <circle cx="-5" cy="5" r="2.2" />
+          <circle cx="4" cy="3" r="2.2" />
+        </g>
+      )
+    case 'rocket':
+      return (
+        <g {...line}>
+          <path d="M0-8.5C3.2-5.5 4.2-1.5 3.6 3.5H-3.6C-4.2-1.5-3.2-5.5 0-8.5Z" />
+          <path d="M-3.6 1.5L-6.5 4.8H-3.4M3.6 1.5L6.5 4.8H3.4M0 3.5V7.5" />
+          <circle cx="0" cy="-2" r="1.3" />
+        </g>
+      )
+    case 'globe':
+      return (
+        <g {...line}>
+          <circle r="8" />
+          <ellipse cx="0" cy="0" rx="3.8" ry="8" />
+          <path d="M-7.5-2.5H7.5M-7.5 2.5H7.5" />
+        </g>
       )
     case 'bus':
       return (
@@ -307,15 +421,80 @@ function MarkerIcon({ name, color }: { name: MarkerIconName; color: string }) {
   }
 }
 
+const TOPIC_LABELS_VI: Record<string, string> = {
+  Greetings: 'Chào hỏi',
+  Introductions: 'Giới thiệu',
+  Numbers: 'Số đếm',
+  Family: 'Gia đình',
+  Food: 'Ăn uống',
+  'Time & Dates': 'Thời gian',
+  Shopping: 'Mua sắm',
+  'Daily Activities': 'Hằng ngày',
+  Transportation: 'Giao thông',
+  Hobbies: 'Sở thích',
+  Health: 'Sức khỏe',
+  Travel: 'Du lịch',
+  School: 'Trường học',
+  'Job Interview': 'Phỏng vấn',
+  Technology: 'Công nghệ',
+  Environment: 'Môi trường',
+  'Telephone Calls': 'Điện thoại',
+  Meetings: 'Cuộc họp',
+  Emails: 'Viết Email',
+  'At the Workplace': 'Công sở',
+  Negotiation: 'Đàm phán',
+  Presentations: 'Thuyết trình',
+  'Sharing Opinions': 'Quan điểm',
+  Storytelling: 'Kể chuyện',
+  'Plans and Goals': 'Mục tiêu',
+  Discussion: 'Tranh luận',
+  'Everyday Review': 'Ôn nâng cao',
+  'Media & Society': 'Truyền thông',
+  Idioms: 'Thành ngữ',
+  Academic: 'Học thuật',
+  Grammar: 'Ngữ pháp',
+  Rhetoric: 'Hùng biện',
+  Masterclass: 'Tinh hoa',
+  Literature: 'Văn học',
+  'Colors & Animals': 'Màu & Con vật',
+  'Home & Classroom': 'Nhà & Lớp học',
+  'Basic Actions & Can': 'Động từ Can',
+  'Weather & Clothes': 'Thời tiết',
+  'Places & Directions': 'Hỏi đường',
+  'Past Stories': 'Quá khứ đơn',
+  'Life Experiences': 'Trải nghiệm',
+  'Future Plans': 'Tương lai',
+  'Sports & Advice': 'Thể thao',
+  'Passive & Reporting': 'Câu bị động',
+  'Imaginary Worlds': 'Điều kiện',
+  'Relative Clauses': 'Mệnh đề QH',
+  'Inversion & Emphasis': 'Đảo ngữ',
+  'Science & Innovation': 'Khoa học',
+  'Critical Reading': 'Đọc suy luận',
+  'Nuance & Precision': 'Sắc thái từ',
+  'Idiomatic Syntax': 'Cú pháp',
+  'Proficiency Synthesis': 'Tổng hợp',
+}
+
+function markerCaptionText(node: MapNode, isNew: boolean, lang: RoadmapLang): string {
+  const raw = lang === 'en'
+    ? (node.lesson.topic || node.lesson.title)
+    : (TOPIC_LABELS_VI[node.lesson.topic] ?? node.lesson.title.split(/[&(–-]/)[0].trim())
+  const base = raw.length > 16 ? `${raw.slice(0, 15).trimEnd()}…` : raw
+  return isNew ? `${base}${lang === 'en' ? ' · NEW' : ' · MỚI'}` : base
+}
+
 function LessonMarker({
   node,
   isSelected,
+  isUnderFog = false,
   onSelect,
   label,
   lang,
 }: {
   node: MapNode
   isSelected: boolean
+  isUnderFog?: boolean
   onSelect?: (lesson: RoadmapLesson) => void
   label: string
   lang: RoadmapLang
@@ -327,7 +506,13 @@ function LessonMarker({
   const roadEdgeX = node.x + node.side * 27
   const markerEdgeX = markerX - node.side * 27
   const palette = STAGE_VISUALS[node.stage.theme]
-  const fill = isDone ? node.stage.accent : isCurrent ? '#FFD563' : isNew ? '#FFFFFF' : '#DDE5EC'
+  const fill = isDone
+    ? node.stage.accent
+    : isCurrent
+      ? '#FFD563'
+      : isNew
+        ? '#FFFFFF'
+        : '#DDE5EC'
   const iconInk = isNew ? palette.ink : readableInk(fill)
   const outline = isCurrent ? '#996510' : isNew || isDone ? palette.ink : '#62758A'
 
@@ -340,7 +525,7 @@ function LessonMarker({
 
   return (
     <g
-      className={`roadmap-marker roadmap-marker-${node.lesson.status}${isSelected ? ' is-selected' : ''}`}
+      className={`roadmap-marker roadmap-marker-${node.lesson.status}${isSelected ? ' is-selected' : ''}${isUnderFog ? ' is-under-fog' : ''}`}
       transform={`translate(0 ${node.y})`}
       data-lesson-id={node.lesson.id}
       data-buddy-target={`lesson:${node.lesson.id}`}
@@ -373,22 +558,37 @@ function LessonMarker({
       />
       <circle cx={markerX} r="23" fill="none" stroke="#FFFFFF" strokeOpacity=".36" />
       <g transform={`translate(${markerX} 0) scale(1.16)`} aria-hidden="true">
-        <MarkerIcon name={MARKER_ICONS[node.lesson.topic] ?? 'star'} color={iconInk} />
+        <MarkerIcon name={resolveMarkerIcon(node.lesson.topic, node.lesson.title)} color={iconInk} />
       </g>
       <g transform={`translate(${markerX} 33)`}>
         <g className="roadmap-marker-caption">
-          <rect x={isNew ? -52 : -33} width={isNew ? 104 : 66} height="19" rx="9.5"
-            fill={isNew ? '#FFF0B8' : '#FFFFFF'} fillOpacity=".94" stroke={outline} strokeOpacity=".58" />
-          <text
-            y="13"
-            textAnchor="middle"
-            fill={palette.ink}
-            fontSize="12"
-            fontWeight="800"
-          >
-            {lang === 'en' ? 'Lesson' : 'Bài'} {node.lessonIndex + 1}
-            {isNew && (lang === 'en' ? ' · NEW' : ' · MỚI')}
-          </text>
+          {(() => {
+            const caption = markerCaptionText(node, isNew, lang)
+            const pillW = Math.max(72, Math.min(168, Math.round(caption.length * 7.1 + 22)))
+            return (
+              <>
+                <rect
+                  x={-pillW / 2}
+                  width={pillW}
+                  height="20"
+                  rx="10"
+                  fill={isNew ? '#FFF0B8' : '#FFFFFF'}
+                  fillOpacity=".95"
+                  stroke={outline}
+                  strokeOpacity=".62"
+                />
+                <text
+                  y="13.5"
+                  textAnchor="middle"
+                  fill={palette.ink}
+                  fontSize="11.5"
+                  fontWeight="800"
+                >
+                  {caption}
+                </text>
+              </>
+            )
+          })()}
         </g>
       </g>
     </g>
@@ -429,6 +629,7 @@ export const RouteMapCard = memo(function RouteMapCard({
   fullBleed = false,
   carKey,
   carStyle,
+  visibleStageIndex,
 }: RouteMapCardProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const clipId = `roadmap-clip-${uid}`
@@ -445,56 +646,104 @@ export const RouteMapCard = memo(function RouteMapCard({
   const height = geometry.height
   const roadPath = useMemo(() => buildRoadPath(nodes, geometry), [nodes, geometry])
 
-  // Fog of war: two stacked banks sharing one soft leading edge, anchored to the
-  // learner's current stage. Anchoring to the first unfinished stage used to
-  // blanket the whole map as soon as an admin inserted a lesson into stage 1.
-  const fog = useMemo(() => {
-    const currentIndex = stages.findIndex((stage) => (
-      stage.lessons.some((lesson) => lesson.status === 'current')
-    ))
-    if (currentIndex < 0) return null
-    const untouchedIndex = stages.findIndex((stage, index) => (
-      index > currentIndex && stage.lessons.every((lesson) => lesson.status === 'locked')
-    ))
-    const lightStart = Math.max(0, stageBand(geometry, currentIndex).top - 140)
-    const denseStart = untouchedIndex >= 0
-      ? Math.max(0, stageBand(geometry, untouchedIndex).top - 140)
-      : null
-    const wispStart = untouchedIndex >= 0 ? untouchedIndex : currentIndex
-    const wisps = stages.slice(wispStart).flatMap((stage, offset) => {
-      const band = stageBand(geometry, wispStart + offset)
-      return [
-        { key: `${stage.id}-a`, cx: 250, cy: band.top + 210, rx: 330, ry: 62, delay: `${offset * 2.4}s` },
-        { key: `${stage.id}-b`, cx: 880, cy: band.top + 490, rx: 300, ry: 54, delay: `${offset * 2.4 + 1.2}s` },
-      ]
-    })
-    const sceneState = stages.map((_stage, index) => {
-      if (untouchedIndex >= 0 && index >= untouchedIndex) return 'is-foggy'
-      if (index >= currentIndex) return 'is-misty'
-      return ''
-    })
-    return { lightStart, denseStart, wisps, sceneState }
-  }, [stages, geometry])
-
   const currentNode = nodes.find((node) => node.lesson.status === 'current')
     ?? [...nodes].reverse().find((node) => node.lesson.status === 'done')
     ?? nodes[0]
   const selectedNode = nodes.find((node) => node.lesson.id === selectedLessonId) ?? currentNode
 
-  // If the learner finished every lesson in their current unlocked stage and is
-  // waiting to pass its Stage Gate Test, drive the car up and park right in front of the barrier.
+  // Classic Stage-End Barrier + Post-Barrier Fog of War:
+  // - All 9 lessons of the current unlocked stage + its Stage Gate Barrier at the end
+  //   are completely clear and visible.
+  // - Rolling mist begins immediately AFTER the active stage's barrier, hiding locked
+  //   future stages cleanly until unlocked (lazy-mounted on demand by StudyView).
+  const fog = useMemo(() => {
+    let currentIndex = stages.findIndex((stage) => (
+      stage.lessons.some((lesson) => lesson.status === 'current')
+    ))
+    if (currentIndex < 0) {
+      currentIndex = stages.findIndex((stage) => (
+        stage.stageStatus !== 'locked' && stage.stageStatus !== 'completed'
+      ))
+    }
+    if (currentIndex < 0) return null
+
+    const untouchedIndex = stages.findIndex((stage, index) => (
+      index > currentIndex
+      && (stage.stageStatus === 'locked' || stage.lessons.every((lesson) => lesson.status === 'locked'))
+    ))
+
+    if (untouchedIndex < 0) return null
+
+    const firstLockedBand = stageBand(geometry, untouchedIndex)
+    const denseStart = firstLockedBand.top + 8
+
+    const wisps: Array<{ key: string; cx: number; cy: number; rx: number; ry: number; delay: string }> = [
+      { key: 'horizon-0', cx: 110, cy: denseStart + 28, rx: 210, ry: 52, delay: '0s' },
+      { key: 'horizon-1', cx: 360, cy: denseStart + 20, rx: 240, ry: 56, delay: '1.2s' },
+      { key: 'horizon-2', cx: 610, cy: denseStart + 26, rx: 250, ry: 54, delay: '2.4s' },
+      { key: 'horizon-3', cx: 860, cy: denseStart + 20, rx: 240, ry: 56, delay: '0.8s' },
+      { key: 'horizon-4', cx: 1050, cy: denseStart + 30, rx: 210, ry: 50, delay: '1.8s' },
+    ]
+
+    let row = 0
+    for (let y = denseStart + 72; y < height + 40; y += 165) {
+      const alt = row % 2 === 0
+      wisps.push(
+        {
+          key: `fog-l-${row}`,
+          cx: alt ? 210 : 340,
+          cy: y,
+          rx: 380,
+          ry: 95,
+          delay: `${((row * 1.7) % 9).toFixed(1)}s`,
+        },
+        {
+          key: `fog-r-${row}`,
+          cx: alt ? 880 : 760,
+          cy: y + 72,
+          rx: 390,
+          ry: 102,
+          delay: `${((row * 2.1 + 1.1) % 9).toFixed(1)}s`,
+        },
+        {
+          key: `fog-c-${row}`,
+          cx: 560,
+          cy: y + 32,
+          rx: 340,
+          ry: 86,
+          delay: `${((row * 1.3 + 0.6) % 9).toFixed(1)}s`,
+        },
+      )
+      row += 1
+    }
+
+    const sceneState = stages.map((_stage, index) => (
+      index >= untouchedIndex ? 'is-foggy' : ''
+    ))
+
+    return {
+      untouchedIndex,
+      denseStart,
+      wisps,
+      sceneState,
+    }
+  }, [stages, geometry, height])
+
+  // If the learner cleared mastery or finished every lesson in their active stage and is
+  // ready for its Stage Gate Test, drive the car up and park right in front of the barrier.
   const waitingGateStageIndex = useMemo(() => {
-    const hasCurrent = nodes.some((node) => node.lesson.status === 'current')
-    if (hasCurrent) return -1
-    return stages.findIndex(
+    const masteryReadyIdx = stages.findIndex(
       (stage) =>
         stage.stageStatus !== 'locked'
         && stage.stageStatus !== 'completed'
         && stage.stageTest
         && !stage.stageTest.passed
-        && stage.totalCount > 0
-        && stage.completedCount >= stage.totalCount,
+        && (Boolean(stage.stageMastery?.gate_ready) || (stage.totalCount > 0 && stage.completedCount >= stage.totalCount)),
     )
+    if (masteryReadyIdx >= 0) return masteryReadyIdx
+    const hasCurrent = nodes.some((node) => node.lesson.status === 'current')
+    if (hasCurrent) return -1
+    return -1
   }, [nodes, stages])
 
   const waitingGateY = waitingGateStageIndex >= 0
@@ -642,21 +891,20 @@ export const RouteMapCard = memo(function RouteMapCard({
             <stop offset="1" stopColor="#F2B544" stopOpacity="0" />
           </radialGradient>
           <linearGradient id={fogLightId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset=".06" stopColor="#FFFFFF" stopOpacity=".22" />
-            <stop offset=".55" stopColor="#FFFFFF" stopOpacity=".31" />
-            <stop offset="1" stopColor="#FFFFFF" stopOpacity=".28" />
+            <stop offset="0" stopColor="#EDF5FB" stopOpacity="0" />
+            <stop offset="1" stopColor="#E1EEF7" stopOpacity=".75" />
           </linearGradient>
           <linearGradient id={fogDenseId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset=".06" stopColor="#FFFFFF" stopOpacity=".28" />
-            <stop offset=".55" stopColor="#FFFFFF" stopOpacity=".36" />
-            <stop offset="1" stopColor="#FFFFFF" stopOpacity=".32" />
+            <stop offset="0" stopColor="#F2F8FC" stopOpacity="0" />
+            <stop offset=".06" stopColor="#EBF4FA" stopOpacity=".82" />
+            <stop offset=".18" stopColor="#E1EEF8" stopOpacity=".91" />
+            <stop offset=".6" stopColor="#D9E8F4" stopOpacity=".94" />
+            <stop offset="1" stopColor="#D1E3F1" stopOpacity=".96" />
           </linearGradient>
           <radialGradient id={fogWispId}>
-            <stop offset="0" stopColor="#C9DEE9" stopOpacity=".55" />
-            <stop offset=".55" stopColor="#DDEDF4" stopOpacity=".3" />
-            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity=".92" />
+            <stop offset=".5" stopColor="#E6F1F9" stopOpacity=".58" />
+            <stop offset="1" stopColor="#D6E8F5" stopOpacity="0" />
           </radialGradient>
         </defs>
 
@@ -667,25 +915,35 @@ export const RouteMapCard = memo(function RouteMapCard({
             const sceneState = fog?.sceneState[stageIndex] ?? ''
             const band = stageBand(geometry, stageIndex)
             const sceneHeight = stageIndex === stages.length - 1 ? height - band.top : band.height
+            const mountScene = visibleStageIndex === undefined
+              || Math.abs(stageIndex - visibleStageIndex) <= 1
             return (
               <g key={stage.id}>
                 <rect x="0" y={band.top} width={ROADMAP_LAYOUT.width} height={sceneHeight} fill={STAGE_VISUALS[stage.theme].bg} />
-                <g className={`roadmap-stage-scene${sceneState ? ` ${sceneState}` : ''}`}>
-                  <StageScene id={`${uid}-scene-${stageIndex}`} theme={stage.theme} y={band.top} height={sceneHeight} />
-                </g>
+                {mountScene && (
+                  <g className={`roadmap-stage-scene${sceneState ? ` ${sceneState}` : ''}`}>
+                    <StageScene id={`${uid}-scene-${stageIndex}`} theme={stage.theme} y={band.top} height={sceneHeight} />
+                  </g>
+                )}
               </g>
             )
           })}
 
-          {stages.slice(1).map((stage, index) => (
-            <StageTransition
-              key={stage.id}
-              id={`${uid}-transition-${index}`}
-              y={stageBand(geometry, index + 1).top}
-              from={stages[index].theme}
-              to={stage.theme}
-            />
-          ))}
+          {stages.slice(1).map((stage, index) => {
+            const mountTransition = visibleStageIndex === undefined
+              || Math.abs(index + 1 - visibleStageIndex) <= 1
+              || Math.abs(index - visibleStageIndex) <= 1
+            if (!mountTransition) return null
+            return (
+              <StageTransition
+                key={stage.id}
+                id={`${uid}-transition-${index}`}
+                y={stageBand(geometry, index + 1).top}
+                from={stages[index].theme}
+                to={stage.theme}
+              />
+            )
+          })}
 
           <g filter={`url(#${roadShadowId})`}>
             <path d={roadPath.d} fill="none" stroke="#A9B6C3" strokeWidth="58" strokeLinecap="butt" />
@@ -740,19 +998,29 @@ export const RouteMapCard = memo(function RouteMapCard({
             </g>
           )}
 
-          {nodes.map((node) => (
-            <LessonMarker
-              key={node.lesson.id}
-              node={node}
-              isSelected={node.lesson.id === selectedNode?.lesson.id && selectedGateStageId === null}
-              onSelect={onSelect}
-              label={getMarkerLabel(node.lesson)}
-              lang={lang}
-            />
-          ))}
+          {nodes.map((node) => {
+            const isUnderFog = fog !== null && node.stageIndex >= fog.untouchedIndex
+            // Completely hide future fogged stage nodes so nothing peeks through under the mist
+            if (isUnderFog && node.lesson.status === 'locked') return null
+            return (
+              <LessonMarker
+                key={node.lesson.id}
+                node={node}
+                isSelected={
+                  node.lesson.id === selectedNode?.lesson.id
+                  && selectedGateStageId === null
+                }
+                isUnderFog={isUnderFog}
+                onSelect={onSelect}
+                label={getMarkerLabel(node.lesson)}
+                lang={lang}
+              />
+            )
+          })}
 
           {stages.map((stage, stageIndex) => {
             if (!stage.stageTest) return null
+            if (fog && stageIndex >= fog.untouchedIndex) return null
             const band = stageBand(geometry, stageIndex)
             const gateY = band.top + band.height - 14
             const stageNodes = nodes.filter((n) => n.stageIndex === stageIndex)
@@ -923,22 +1191,15 @@ export const RouteMapCard = memo(function RouteMapCard({
 
           {fog && (
             <g className="roadmap-fog" pointerEvents="none" aria-hidden="true">
+              {/* Seamless dense Fog of War blanket covering all locked future stages */}
               <rect
                 x="0"
-                y={fog.lightStart}
+                y={fog.denseStart}
                 width={ROADMAP_LAYOUT.width}
-                height={height - fog.lightStart}
-                fill={`url(#${fogLightId})`}
+                height={height - fog.denseStart}
+                fill={`url(#${fogDenseId})`}
               />
-              {fog.denseStart !== null && (
-                <rect
-                  x="0"
-                  y={fog.denseStart}
-                  width={ROADMAP_LAYOUT.width}
-                  height={height - fog.denseStart}
-                  fill={`url(#${fogDenseId})`}
-                />
-              )}
+              {/* Billowing drifting cloud banks across the fogged road ahead */}
               {fog.wisps.map((wisp) => (
                 <ellipse
                   key={wisp.key}

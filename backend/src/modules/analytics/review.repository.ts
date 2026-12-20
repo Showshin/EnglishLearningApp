@@ -8,7 +8,7 @@ import type {
   ReviewSource,
   ReviewWordPayload,
 } from './analytics.types';
-import { REVIEW_SESSION_LIMIT, initialState, schedule, type ReviewState } from './review.scheduler';
+import { REVIEW_SESSION_LIMIT, initialState, scheduleWithHlr, type ReviewState } from './review.scheduler';
 
 interface ReviewRow extends RowDataPacket {
   id: number;
@@ -407,7 +407,7 @@ export async function recordGrade(
   );
   const row = rows[0];
   if (!row) throw new Error('Review item not found.');
-  const next = schedule(toState(row), grade, new Date());
+  const next = scheduleWithHlr(toState(row), grade, 2, new Date());
   await pool.execute<ResultSetHeader>(
     `UPDATE review_items
         SET ease = ?, interval_days = ?, repetitions = ?, lapses = ?,

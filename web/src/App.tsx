@@ -36,6 +36,8 @@ import {
 
 import { StageGateCard, StageTestModal } from './components/lesson/StageTestModal'
 
+const StageGateCardModal = StageGateCard
+const PlacementTestModal = lazy(() => import('./components/placement/PlacementTestModal').then((module) => ({ default: module.PlacementTestModal })))
 const LessonPlayer = lazy(() => import('./components/lesson/LessonPlayer').then((module) => ({ default: module.LessonPlayer })))
 const VideoLearningView = lazy(() => import('./components/video/VideoLearningView').then((module) => ({ default: module.VideoLearningView })))
 const TranslateView = lazy(() => import('./components/translate/TranslateView').then((module) => ({ default: module.TranslateView })))
@@ -56,6 +58,7 @@ import type { BuddyTarget } from './types/buddy'
 import { buddyLessonToOpen } from './components/ai/buddyLessonNavigation'
 import { BUDDY_DOCK_STORAGE_KEY, readBuddyDockSettings, type BuddyDockPosition } from './components/ai/buddyDockSettings'
 import { confirmArenaLeave } from './utils/arenaGuard'
+import { getPlacementConfigApi } from './services/adaptiveService'
 import {
   STAGE_VISUALS,
   buildRoadmapGeometry,
@@ -245,10 +248,12 @@ function Sidebar({ user, activeTab, onSelectTab, onLogout, onViewLanding, settin
   )
 }
 
-function StudyView({ user, routeStageTestId, onOpenLesson }: {
+function StudyView({ user, routeStageTestId, jumpStageRequest, onOpenLesson, onOpenReview }: {
   user: AuthUser | null
   routeStageTestId?: number
+  jumpStageRequest?: { stageId: number; nonce: number } | null
   onOpenLesson: (lessonId: number, lessonTitle: string) => void
+  onOpenReview: () => void
 }) {
   const { t, lang } = useI18n()
   const { stages, loading, error, refresh } = useLearning()
@@ -259,12 +264,27 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
   const [cardAbove, setCardAbove] = useState(false)
   const activeTestStageId = routeStageTestId ?? null
   const lessons = useMemo(() => flattenLessons(stages), [stages])
-  const geometry = useMemo(() => buildRoadmapGeometry(stages), [stages])
   const currentLesson = useMemo(() => findCurrentLesson(stages), [stages])
   const selectedLesson = lessons.find((lesson) => lesson.id === selectedId) ?? currentLesson ?? lessons[0]
-  const completedLessons = lessons.filter((lesson) => lesson.status === 'done').length
-  const total = lessons.length
   const activeStageIndex = useMemo(() => findCurrentStageIndex(stages), [stages])
+  // Lazy-mount only unlocked/completed stages plus 1 compact fogged horizon preview stage
+  // so 18+ locked future stages are never mounted into the SVG DOM until unlocked.
+  const mountedStages = useMemo(() => {
+    if (stages.length === 0) return stages
+    let highestUnlocked = activeStageIndex
+    for (let i = 0; i < stages.length; i += 1) {
+      if (stages[i].stageStatus !== 'locked') highestUnlocked = i
+    }
+    const maxIndex = Math.min(stages.length - 1, highestUnlocked + 1)
+    return stages.slice(0, maxIndex + 1).map((stage, idx) => {
+      if (idx === highestUnlocked + 1 && stage.stageStatus === 'locked') {
+        const previewLessons = stage.lessons.slice(0, 2)
+        return { ...stage, lessons: previewLessons, totalCount: previewLessons.length }
+      }
+      return stage
+    })
+  }, [stages, activeStageIndex])
+  const geometry = useMemo(() => buildRoadmapGeometry(mountedStages), [mountedStages])
   const [visibleStageIndex, setVisibleStageIndex] = useState(0)
   const mapScrollRef = useRef<HTMLDivElement | null>(null)
   const cardRef = useRef<HTMLElement | null>(null)
@@ -295,7 +315,7 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
       if (!view.scale) return
       mapView.current = { geometry, centerY: view.centerY, currentLesson }
       const hit = geometry.bands.findIndex((band) => view.centerY < band.top + band.height)
-      const next = hit === -1 ? stages.length - 1 : hit
+      const next = hit === -1 ? mountedStages.length - 1 : hit
       setVisibleStageIndex((previous) => (previous === next ? previous : next))
     }
 
@@ -343,6 +363,20 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
     }
   }, [stages.length, geometry, activeStageIndex, currentLesson, lessons])
 
+  useEffect(() => {
+    if (!jumpStageRequest) return
+    const targetIdx = stages.findIndex((s) => s.id === jumpStageRequest.stageId)
+    if (targetIdx < 0) return
+    const firstLesson = stages[targetIdx]?.lessons[0]
+    if (firstLesson) setSelectedId(firstLesson.id)
+    const container = mapScrollRef.current
+    const svg = container?.querySelector<SVGElement>('.roadmap-map')
+    const scale = svg ? svg.getBoundingClientRect().height / geometry.height : 0
+    if (container && scale > 0) {
+      container.scrollTo({ top: stageBand(geometry, targetIdx).top * scale, behavior: 'smooth' })
+    }
+  }, [jumpStageRequest, stages, geometry])
+
   /**
    * The lesson card floats over the map and must follow its marker while the trail
    * scrolls. Writing CSS variables onto the node keeps the SVG out of React's render
@@ -379,8 +413,13 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
         Math.max(cardWidth / 2 + 12, markerCenter),
       )
       const markerTop = markerRect.top - mapRect.top
-      const above = markerTop > card.offsetHeight + 24
-      const y = above ? markerTop - 12 : markerRect.bottom - mapRect.top + 12
+      const markerBottom = markerRect.bottom - mapRect.top
+      const cardHeight = card.offsetHeight || 180
+      const above = markerTop > cardHeight + 28 && markerTop < mapRect.height
+      const rawY = above ? markerTop - 12 : markerBottom + 12
+      const minY = above ? cardHeight + 16 : 16
+      const maxY = above ? mapRect.height - 16 : Math.max(16, mapRect.height - cardHeight - 16)
+      const y = Math.min(maxY, Math.max(minY, rawY))
       const notchX = Math.min(
         cardWidth - 24,
         Math.max(24, markerCenter - (x - cardWidth / 2)),
@@ -472,24 +511,15 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
           <h1>{t.studyHi(firstName)}<br /><em>{t.studyTail}</em></h1>
           <p className="trail-meta">
             <span>
-              <strong>{loading ? '…' : t.studyDoneCount(completedLessons, total)}</strong>{' '}
-              {t.studyDoneLabel}
-              {stages.length > 0 && (
-                <>
-                  {' · '}
-                  <strong>
-                    {lang === 'en' ? 'Stage' : 'Chặng'} {visibleStageIndex + 1}/{stages.length}
-                  </strong>
-                </>
-              )}
+              <strong>{loading ? '…' : (visibleStage?.title ?? '')}</strong>
             </span>
           </p>
         </header>
 
-        {stages.length > 0 && selectedLesson && (
+        {mountedStages.length > 0 && selectedLesson && (
           <div className="roadmap-scroll" ref={mapScrollRef}>
             <RouteMapCard
-              stages={stages}
+              stages={mountedStages}
               selectedLessonId={selectedLesson.id}
               selectedGateStageId={selectedGateStageId}
               onSelect={handleSelectLesson}
@@ -499,6 +529,7 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
               markerLabel={markerLabel}
               carKey={wallet?.equipment.car?.visual_key ?? null}
               carStyle={wallet?.equipment.car?.style ?? null}
+              visibleStageIndex={visibleStageIndex}
             />
           </div>
         )}
@@ -530,7 +561,7 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
               <span className="roadmap-stop-index">
                 {t.stage(String(selectedLesson.stageIndex + 1).padStart(2, '0'))}
                 <span className="roadmap-stop-sep" aria-hidden="true" />
-                {t.stopLessonLabel} {String(selectedLesson.lessonIndex + 1).padStart(2, '0')}
+                {`${t.stopLessonLabel} ${String(selectedLesson.lessonIndex + 1).padStart(2, '0')}`}
               </span>
               <span className={`roadmap-stop-status is-${selectedLesson.status}`}>
                 <span className="roadmap-stop-status-dot" aria-hidden="true" />
@@ -569,7 +600,7 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
               className={`roadmap-gate-popover${cardAbove ? ' is-above' : ''}`}
               aria-live="polite"
             >
-              <StageGateCard
+              <StageGateCardModal
                 stage={gateStage}
                 stageNumber={gateIdx + 1}
                 onStartTest={() => {
@@ -590,11 +621,18 @@ function StudyView({ user, routeStageTestId, onOpenLesson }: {
           <StageTestModal
             stage={targetStage}
             stageNumber={targetIdx + 1}
-            onClose={() => navigate(LEARNER_PATHS.study)}
+            onClose={() => {
+              refresh()
+              navigate(LEARNER_PATHS.study)
+            }}
             onPassed={refresh}
             onOpenLesson={(lessonId, lessonTitle) => {
               navigate(LEARNER_PATHS.study)
               onOpenLesson(lessonId, lessonTitle)
+            }}
+            onOpenSmartReview={() => {
+              navigate(LEARNER_PATHS.study)
+              onOpenReview()
             }}
             onJumpToStage={(nextStageId) => {
               navigate(LEARNER_PATHS.study)
@@ -623,7 +661,10 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
   const [activeLesson, setActiveLesson] = useState<{ id: number; title: string } | null>(null)
   // Review is no longer a tab: the profile button opens one short session.
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [placementOpen, setPlacementOpen] = useState(false)
+  const [jumpStageRequest, setJumpStageRequest] = useState<{ stageId: number; nonce: number } | null>(null)
   const [buddyView, setBuddyView] = useState<BuddyView>(null)
+
   const [buddyDock, setBuddyDock] = useState(readBuddyDockSettings)
   // A deep-link request coming from the buddy (open one video or the notebook).
   const [videoRequest, setVideoRequest] = useState<
@@ -639,6 +680,33 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
   useEffect(() => {
     if (resumeFromRoot) navigate(LEARNER_PATHS[effectiveTab] + search, { replace: true })
   }, [resumeFromRoot, effectiveTab, search])
+
+  // Automatically open Placement Test once right after creating a new account
+  // (respects admin placement_config.enabled & auto_prompt_on_register).
+  useEffect(() => {
+    if (!showDashboard || !user?.id) return
+    let cancelled = false
+    try {
+      const marker = sessionStorage.getItem('engorace:just-registered')
+      if (marker && marker === String(user.id)) {
+        sessionStorage.removeItem('engorace:just-registered')
+        getPlacementConfigApi()
+          .then((cfg) => {
+            if (!cancelled && cfg.enabled && cfg.auto_prompt_on_register) {
+              setPlacementOpen(true)
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setPlacementOpen(true)
+          })
+      }
+    } catch {
+      /* storage can be unavailable in private mode */
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [showDashboard, user?.id])
 
   const setActiveTab = (tab: DashboardTab) => {
     if (tab !== routeTab) navigate(LEARNER_PATHS[tab])
@@ -662,6 +730,7 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
 
     if (tab === 'shop') setShopFocusRequest((value) => value + 1)
     if (tab === 'rankings' && target.highlight === 'rank:me') setRankFocusRequest((value) => value + 1)
+    if (tab === 'study' && !target.lessonId) refresh()
     if (tab !== 'study' || !target.lessonId) setActiveLesson(null)
 
     if (target.videoId) {
@@ -826,7 +895,9 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
             <StudyView
               user={user}
               routeStageTestId={routeStageTestId}
+              jumpStageRequest={jumpStageRequest}
               onOpenLesson={(lessonId, lessonTitle) => setActiveLesson({ id: lessonId, title: lessonTitle })}
+              onOpenReview={() => setReviewOpen(true)}
             />
           )}
           <Suspense fallback={<div className="page-loading"><LoadingDots label={t.consoleLoading} /></div>}>
@@ -843,6 +914,7 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
                 onLogout={handleLogout}
                 onOpenGarage={() => selectTab('shop')}
                 onOpenReview={() => setReviewOpen(true)}
+                onOpenPlacement={() => setPlacementOpen(true)}
                 onOpenLesson={(id, title) => setActiveLesson({ id, title })}
               />
             )}
@@ -850,7 +922,10 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
               <LessonPlayer
                 lessonId={activeLesson.id}
                 lessonTitle={activeLesson.title}
-                onClose={() => setActiveLesson(null)}
+                onClose={() => {
+                  setActiveLesson(null)
+                  refresh()
+                }}
                 onCompleted={() => {
                   setActiveLesson(null)
                   refresh()
@@ -903,6 +978,20 @@ function LearnerApp({ routeTab, routeStageTestId, search, hash }: {
       {reviewOpen && (
         <Suspense fallback={null}>
           <ReviewLauncher onClose={() => setReviewOpen(false)} />
+        </Suspense>
+      )}
+      {placementOpen && (
+        <Suspense fallback={null}>
+          <PlacementTestModal
+            onClose={() => setPlacementOpen(false)}
+            onCompleted={(targetStageId) => {
+              refresh()
+              if (effectiveTab !== 'study') setActiveTab('study')
+              if (targetStageId) {
+                setJumpStageRequest({ stageId: targetStageId, nonce: Date.now() })
+              }
+            }}
+          />
         </Suspense>
       )}
 

@@ -1,3 +1,4 @@
+import type { StageMasterySummary, StagePersonalizationBadge } from './types/adaptive'
 import type { Stage, StageProgressStatus, StageTestSummary } from './types/learning'
 
 export const STAGE_THEMES = ['forest', 'river', 'autumn', 'alpine', 'coast', 'sakura'] as const
@@ -37,6 +38,8 @@ export interface RoadmapStage {
   stageStatus: StageProgressStatus
   stageBestScore: number | null
   stageTest: StageTestSummary | null
+  stageBadge?: StagePersonalizationBadge | null
+  stageMastery: StageMasterySummary | null
   theme: StageThemeKey
   accent: string
   sortOrder: number
@@ -137,12 +140,14 @@ export function buildRoadmap(stages: Stage[]): RoadmapStage[] {
         stageStatus: stage.stage_status ?? (stageIndex === 0 ? 'unlocked' : 'locked'),
         stageBestScore: stage.stage_best_score ?? null,
         stageTest: stage.stage_test ?? null,
+        stageBadge: stage.stage_badge ?? null,
+        stageMastery: stage.stage_mastery ?? null,
         theme,
         accent,
         sortOrder: stage.sort_order,
         lessons,
         completedCount: lessons.filter((lesson) => lesson.status === 'done').length,
-        totalCount: lessons.length,
+        totalCount: stage.lesson_count ?? lessons.length,
       }
     })
 }

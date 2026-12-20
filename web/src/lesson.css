@@ -256,6 +256,20 @@ html:has(.lesson-player)::-webkit-scrollbar { width: 0; height: 0; }
 }
 /* The skill chip sits on a bright skill colour, so its text stays ink dark. */
 .lesson-chip.is-kind { color: var(--lp-on-color); }
+.lesson-review-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 12px;
+  border: 2px solid var(--lp-ink);
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
 .lesson-redo-chip {
   display: inline-flex;
   align-items: center;
@@ -906,3 +920,4 @@ html:has(.lesson-player)::-webkit-scrollbar { width: 0; height: 0; }
     transition: none !important;
   }
 }
+

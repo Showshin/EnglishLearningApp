@@ -6,6 +6,7 @@ ngắt quãng, và thi đấu từ vựng thời gian thực với người khá
 nhận câu hỏi bằng giọng nói hoặc văn bản, tra cứu tài nguyên và gợi ý nội dung học tiếp.
 
 [Backend và API](backend/README.md) · [Web và triển khai](web/README.md) ·
+[Thuật toán AI Ba Chiều (BKT · HLR · NLP)](thuat_toan_ai_ba_chieu.md) ·
 [Kiến trúc và benchmark AI](backend/src/modules/ai/README.md) ·
 [Tài nguyên Gara](web/src/components/cosmetics/garage/README.md)
 
@@ -45,7 +46,7 @@ nhận câu hỏi bằng giọng nói hoặc văn bản, tra cứu tài nguyên 
 | API | Node.js, Express 5, Socket.IO, multer (upload), nodemailer (OTP) |
 | Dữ liệu | MariaDB/MySQL qua `mysql2`, schema trong `backend/database/init.sql` |
 | Xác thực | bcrypt (mật khẩu), JWT, Google ID token, Facebook Graph API |
-| AI & giọng nói | Token Harbor (DeepSeek V4.1 Flash), Google Gemini, AssemblyAI (speech-to-text), giọng Microsoft Neural (`msedge-tts`) |
+| AI & giọng nói | Thuật toán AI thích nghi cục bộ thuần TypeScript (**BKT**, **HLR**, **NLP** chẩn đoán 7 lỗi gốc, đổi dạng câu tại chỗ); Token Harbor (DeepSeek V4.1 Flash) & Google Gemini (cho Bác Turbo, dịch thuật, phụ đề video); AssemblyAI (speech-to-text); giọng Microsoft Neural (`msedge-tts`) |
 
 ### Cấu trúc thư mục
 
@@ -117,8 +118,8 @@ từ thư mục gốc. Nếu hệ thống dùng lệnh `mariadb`, dùng lệnh �
 
    Các địa chỉ tab người học gồm `/study`, `/videolearning`, `/translate`, `/arena`,
    `/rankings`, `/gara` và `/profile`. Các tab quản trị nằm tại `/admin/overview`,
-   `/admin/content`, `/admin/videos`, `/admin/shop`, `/admin/arena`, `/admin/users` và
-   `/admin/stats`. Khi triển khai bản web, cấu hình máy chủ trả về `index.html` cho
+   `/admin/content`, `/admin/stage-tests`, `/admin/placement`, `/admin/videos`,
+   `/admin/shop`, `/admin/arena`, `/admin/users` và `/admin/stats`. Khi triển khai bản web, cấu hình máy chủ trả về `index.html` cho
    các đường dẫn trang để mở trực tiếp và tải lại được. Các đường dẫn API và tài nguyên
    tĩnh tiếp tục được phục vụ riêng.
 
@@ -134,6 +135,7 @@ còn thiếu trong `backend/database/migrations/` theo thứ tự ngày (`2026-1
 ```bash
 cd backend
 npm run seed:demo    # scripts/seed-demo.mjs: tạo 60 learner demo (10 người mỗi hạng)
+npm run seed:ml      # scripts/seed-ml-attempts.ts: nạp 5.400 lượt trả lời thô cho 60 learner demo (idempotent) phục vụ Retrain BKT/HLR trên MariaDB
 npm run db:verify    # dựng lại schema/seed trong DB tạm để so sánh số hàng
 ```
 
@@ -201,12 +203,22 @@ Biến liên quan: `OTP_EXPIRY_MINUTES`, `OTP_MAX_ATTEMPTS`, `OTP_RESEND_SECONDS
 `GET /api/lessons/:id/questions`, `POST /api/lessons/:id/questions/:qid/check`,
 `POST /api/lessons/:id/complete`, `GET /api/progress`.
 
-### Cấu trúc nội dung
-`stage` (chặng) → `lesson` (bài) → `question` (câu hỏi). Admin quản lý nội dung (mục 13).
-Loại câu: `multiple_choice`, `fill_choice`, `listen_choice`, `fill_blank`, `translate`,
-`word_order`, `listening`, `speaking`.
-Câu `listening` và `listen_choice` có audio: `resolveAudioUrl` ghép đường dẫn tương đối thành URL của bucket
-Supabase Storage (`SUPABASE_URL`, `SUPABASE_BUCKET`); URL tuyệt đối để nguyên. Thiếu cấu hình thì báo lỗi 500.
+### Cấu trúc nội dung & Lộ trình 20 chủ đề
+`stage` (chủ đề / chặng) → `lesson` (bài học) → `question` (câu hỏi).
+- **Quy mô học liệu**: **20 chủ đề · 180 bài học** (9 bài/chủ đề) · **2.332 câu hỏi** (gồm **1.908 câu bài học** có 100% nhãn `topic` với **178 `topic` con** và 1.278 nhãn `grammar_point`, cùng kho câu hỏi kiểm tra đầu vào và kiểm tra chuyển chặng riêng).
+- **Sắp xếp & hiển thị**: Các chủ đề sắp xếp theo độ phức tạp từ vựng và ngữ pháp tăng dần (6 tầng độ khó nội bộ), bản đồ tải dữ liệu từng phần theo chặng đang học (`?scope=active`), hiển thị rõ 9 bài của chủ đề hiện tại kèm hàng rào khóa cuối bài 9, sương mù cho các chủ đề chưa mở và hỗ trợ **Học vượt chủ đề** (đạt ≥ 75% mở thẳng chủ đề kế tiếp).
+- **Kiểm tra đầu vào (`/api/placement`)**: Bài đánh giá 20 câu chia đều 4 kỹ năng (*Từ vựng, Ngữ pháp, Nghe hiểu, Đọc & Viết*), áp dụng luật chống học lệch (đạt ≥ 70% ở ít nhất 2 kỹ năng để xếp trên tầng 1) và tự động mở khóa các chủ đề nền đã nắm vững.
+- **8 loại câu hỏi**: `multiple_choice`, `fill_choice`, `listen_choice`, `fill_blank`, `translate`,
+  `word_order`, `listening`, `speaking`.
+- Audio cho câu nghe và đọc mẫu phát qua `audio_url` (Supabase Storage) hoặc tổng hợp trực tiếp qua Microsoft Edge Neural TTS (`/api/speech/synthesize`).
+
+### Thuật toán AI Ba Chiều (BKT · HLR · NLP) & Lộ trình 9 slot / 3 bài
+Chạy **100% cục bộ trên Node.js / TypeScript** (`< 50 ms / phiên học`, không lệ thuộc API ngoài; chi tiết công thức và số liệu đo trong [thuat_toan_ai_ba_chieu.md](thuat_toan_ai_ba_chieu.md)):
+- **BKT (Bayesian Knowledge Tracing — `knowledge-tracing.ts`)**: Cập nhật xác suất hiểu thật $P(L_t)$ cho 5 kỹ năng sau mỗi câu trả lời đầu tiên, tách nhóm trắc nghiệm/tự tạo để lọc đoán mò ($P(G)$, tăng khi bấm `< 1.5s`), trượt tay ($P(S)$) và ngập ngừng (`> 14s`).
+- **HLR (Half-Life Regression — Duolingo Decay)**: Dự báo xác suất còn nhớ $p = 2^{-\Delta/h}$ với $h = 2^{\theta \cdot x}$ cho từng câu hỏi; câu có $p < 50\%$ (ngưỡng chỉnh được trong Admin) được kéo lên đầu bài học gắn nhãn **`↺ ÔN LẠI`**.
+- **NLP (Chẩn đoán lỗi gốc cục bộ — `error-diagnosis.ts`)**: Phân tích câu trả lời sai trong `< 1 ms`, gán 1 trong 7 mã lỗi (`WORD_ORDER`, `ARTICLE_ERROR`, `PREPOSITION_ERROR`, `SV_AGREEMENT_TENSE`, `MISSING_WORD`, `SPELLING_TYPO`, `LEXICAL_MISMATCH`), trả gợi ý tiếng Việt tức thì và kích hoạt đổi dạng câu.
+- **Phân bổ linh hoạt 7–10 câu (`adaptive-mastery.ts`)**: 3 bài đầu của chặng là 7 câu lõi cân bằng đủ 5 kỹ năng; từ bài 4 trở đi chọn tối đa Top 3 kỹ năng dưới chuẩn, chia 4 bậc (*Làm chủ = 0*, *Hơi yếu = 1*, *Yếu vừa = 2*, *Yếu nặng = 3* slot / chu kỳ 3 bài → tổng `0..9` slot rải vòng tròn, khóa trần `≤ 10` câu/bài).
+- **Chọn câu bù theo `topic` & Đổi dạng câu tại chỗ**: `scoreCandidate()` ưu tiên chính câu sai/chậm/HLR sắp quên, tiếp theo là các câu dự phòng cùng `grammar_point` và `topic` con chưa làm đúng; `morphCandidateForWeakSkill()` đổi dạng câu tiếng Anh hợp lệ ngay trên RAM sang `speaking` hoặc `word_order` mà không nhân bản dữ liệu DB.
 
 ### Mở khóa bài học
 `buildLessonStates` xếp bài theo thứ tự giáo trình. Mốc tiến độ là vị trí ngay sau bài
@@ -600,6 +612,11 @@ Mỗi dòng có `avatar`, `frame_style` và `nameplate_style` để hiển thị
 - **Thống kê**: `/stats/overview`, `/stats/content`, `/stats/lessons`, `/stats/trend`,
   `/stats/inactive-users`.
 - **Nội dung học**: `/content` (cây nội dung), CRUD `/stages`, `/lessons`, `/questions`.
+- **Kiểm tra chuyển chặng & Học vượt (`/admin/stage-tests`)**: quản trị bộ đề Cổng chủ đề và câu hỏi học vượt.
+- **Đầu vào & Mô hình AI (`/admin/placement`)**: 3 tab gồm cấu hình kiểm tra đầu vào, quản trị ngân hàng câu hỏi đầu vào và **Mô hình AI (BKT & HLR)** chạy 100% thuần Node.js/TypeScript:
+  - `GET /api/admin/ml/status`: xem bộ trọng số đang nạp trên RAM (`MODEL_WEIGHTS`) và thống kê `learning_answer_attempts`.
+  - `POST /api/admin/ml/retrain`: huấn luyện lại BKT (Coordinate Search, Log-Loss) và HLR (SGD, Duolingo Joint Loss) trực tiếp từ MariaDB (chia tập 80/20 theo người học, xuất chỉ số **ROC-AUC, Brier Score, MAE**), lưu `model-weights.json` và **nạp nóng RAM (`reloadModelWeights`)** không cần khởi động lại server.
+  - `PUT /api/admin/ml/policy`: chỉnh trực tiếp `% rơi rớt kiến thức (HLR)` và ngưỡng `% / điểm thiếu` của 3 bậc yếu, áp dụng tức thì trên RAM server.
 - **Video**: CRUD `/videos`, phân đoạn `GET /videos/:videoId/segments`, xuất bản và thu hồi qua
   `POST /videos/:videoId/publish` và `POST /videos/:videoId/unpublish`. Quản lý từ vựng qua
   `/videos/:videoId/vocabulary` và `/video-vocabulary/:vocabularyId`.

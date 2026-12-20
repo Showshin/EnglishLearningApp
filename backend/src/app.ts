@@ -22,6 +22,7 @@ import { adminRouter } from './modules/admin/admin.routes';
 import { buddyRouter } from './modules/buddy/buddy.routes';
 import { remindersRouter } from './modules/reminders/reminders.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
+import { placementRouter } from './modules/placement/placement.routes';
 import { healthRouter } from './routes/health';
 
 function isSameOrigin(origin: string, hostHeader: string | string[] | undefined): boolean {
@@ -75,6 +76,7 @@ app.use('/api', gamificationRouter);
 app.use('/api/buddy', buddyRouter);
 app.use('/api', remindersRouter);
 app.use('/api', analyticsRouter);
+app.use('/api/placement', placementRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api', stageTestsRouter);
 app.use('/api', learningRouter);
