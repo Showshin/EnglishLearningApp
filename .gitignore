@@ -13,8 +13,8 @@ npm-debug.log*
 *.log
 backend/database/backups/
 
-# Tài liệu tham khảo ngoài & bản tạm cục bộ (chỉ giữ lại hồ sơ chính thức N141 trong docs/)
-docs/N024_BaoCaoKLTN.docx
+# Tài liệu khóa luận / hồ sơ nộp cục bộ (không đưa docs/ lên GitHub)
+docs/
 backend.rar
 backend.zip
 demo_7_scenarios_test.mp4
