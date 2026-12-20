@@ -1,0 +1,58 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC13 — Sơ đồ tuần tự Xem và xóa lịch sử dịch
+
+actor "Người học" as a
+boundary "TranslateView" as ui
+control "translations.service" as v
+database "Kho lịch sử dịch\n(translations.repository)" as r
+a -> ui: Mở lịch sử dịch
+ui -> v: GET /translations
+activate v
+v -> r: Đọc các bản dịch gần đây
+activate r
+r -->> v: Danh sách bản dịch
+deactivate r
+v -->> ui: Lịch sử cá nhân
+deactivate v
+alt Có bản dịch
+  ui -->> a: Hiển thị danh sách
+  alt Xem bản dịch cũ
+    a -> ui: Chọn bản dịch
+    ui -->> a: Hiển thị lại nội dung
+  else Xóa lịch sử
+    a -> ui: Xác nhận xóa
+    ui -> v: DELETE /translations
+    activate v
+    v -> r: Xóa lịch sử theo tài khoản
+    activate r
+    r -->> v: Kết quả xóa
+    deactivate r
+    v -->> ui: Xác nhận
+    deactivate v
+    ui -->> a: Hiển thị lịch sử trống
+  end
+else Lịch sử trống
+  ui -->> a: Thông báo chưa có bản dịch
+end
+@enduml

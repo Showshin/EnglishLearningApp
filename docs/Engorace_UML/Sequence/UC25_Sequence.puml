@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC25 — Sơ đồ tuần tự Duyệt và xuất bản video chung
+
+actor "Quản trị viên" as a
+boundary "Màn quản lý video" as ui
+control "admin.controller" as c
+control "admin.service" as s
+database "Kho dữ liệu quản trị\n(admin.repository)" as r
+actor "YouTube" as yt
+a -> ui: Mở trang quản lý video
+alt Nhập và xuất bản video mới
+  a -> ui: Gửi liên kết YouTube
+  ui -> c: POST /admin/videos
+  c -> s: importSharedVideo(yêu cầu)
+  s -> yt: Lấy thông tin và phụ đề nếu liên\nkết hợp lệ
+  yt -->> s: Nguồn phụ đề hoặc lỗi
+  alt Nguồn hợp lệ và chưa nhập
+    s -> r: Lưu bản nháp và các đoạn phụ đề
+    r -->> s: Bản nháp
+    s -->> c: Video nháp
+    c -->> ui: Kết quả nhập
+    a -> ui: Mở bản nháp để duyệt
+    ui -> c: GET /admin/videos/{id}/segments
+    c -> s: listSharedVideoSegments(videoId)
+    s -->> c: Các đoạn đang lưu
+    c -->> ui: Các đoạn để duyệt
+    opt Quản trị viên chỉnh phụ đề
+      a -> ui: Chỉnh đoạn và chọn Lưu
+      ui -> c: PUT /admin/videos/{id}/segments
+      c -> s: replaceSharedVideoSegments(videoId,\nđoạn)
+      s -> r: Lưu bộ đoạn nếu hợp lệ
+      r -->> s: Kết quả ghi
+      s -->> c: Kết quả xử lý đoạn
+      c -->> ui: Đã lưu hoặc đoạn cần sửa
+    end
+    opt Phụ đề đủ điều kiện xuất bản
+      a -> ui: Chọn Xuất bản
+      ui -> c: POST /admin/videos/{id}/publish
+      c -> s: setSharedVideoPublished(videoId,\ntrue)
+      s -> r: Cập nhật trạng thái
+      r -->> s: Video đã xuất bản
+      s -->> c: Video đã cập nhật
+      c -->> ui: Trạng thái đã xuất bản
+    end
+  else Nguồn không dùng được
+    s -->> c: Lý do không thể nhập
+    c -->> ui: Lỗi nhập video
+    ui -->> a: Thông báo lỗi
+  end
+else Thu hồi video đã xuất bản
+  a -> ui: Xác nhận Thu hồi
+  ui -> c: POST /admin/videos/{id}/unpublish
+  c -> s: setSharedVideoPublished(videoId,\nfalse)
+  s -> r: Đưa video về nháp
+  r -->> s: Trạng thái đã cập nhật
+  s -->> c: Video nháp
+  c -->> ui: Cập nhật danh sách
+else Thao tác khác với video đã có
+  a -> ui: Chọn chỉnh thông tin, sắp xếp, xóa\nhoặc sửa mục từ
+  ui -> c: Gửi thao tác quản trị tương ứng
+  c -->> ui: Kết quả thay đổi hoặc lý do từ chối
+end
+@enduml

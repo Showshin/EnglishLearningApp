@@ -1,0 +1,113 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 130
+scale max 2600 width
+skinparam nodesep 14
+skinparam ranksep 24
+skinparam componentStyle rectangle
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #4E6E82
+  FontColor #102638
+}
+skinparam component {
+  BackgroundColor #EAF5FA
+  BorderColor #2B4C65
+  FontColor #102638
+}
+skinparam database {
+  BackgroundColor #FDF3E7
+  BorderColor #9E6B3B
+  FontColor #102638
+}
+skinparam cloud {
+  BackgroundColor #F4F6F8
+  BorderColor #5B6E7D
+  FontColor #102638
+}
+
+title Sơ đồ thành phần kiến trúc hệ thống (Component Diagram) — Engorace
+
+package "Tầng Ứng dụng Khách (Client Tier)" {
+  [Web Người học\n(React 19 + Vite 8 + Tailwind 4\nLộ trình tải từng phần · chip ↺ ÔN LẠI)] as WebLearner
+  [Web Quản trị /admin\n(CMS · Đầu vào · Tab Mô hình AI BKT/HLR)] as WebAdmin
+  [Ứng dụng Di động\n(React Native 0.88 + Expo 58\nHybrid Native & WebView)] as MobileApp
+}
+
+package "Tầng Máy chủ Ứng dụng (Node.js 22 + Express 5 + Socket.IO)" {
+  [Middleware Pipeline\n(RequestID, Security Headers, CORS,\nRate Limiter, JWT Auth, requireAdmin)] as MW
+
+  package "Các Module Nghiệp vụ (routes → controller → service → repository)" {
+    [Auth & Social OAuth\n(OTP, JWT, Google/FB)] as ModAuth
+    [Learning & Placement\n(Lộ trình · Đầu vào · Học vượt)] as ModLearn
+    [Adaptive AI 3D Engine\n(BKT · HLR · NLP · Đổi dạng câu)] as ModAI3D
+    [Review SRS & Analytics\n(SM-2 tất định · HLR Decay)] as ModReview
+    [Video & Vocabulary\n(YouTube yt-dlp, Draft/Publish)] as ModVideo
+    [Battle Arena\n(Socket.IO 1v1, 8 vòng)] as ModBattle
+    [Gamification & Ranking\n(XP/RC/RP, Ledger, 6 hạng)] as ModGame
+    [AI Buddy Bác Turbo\n(Fast-Path, Study Plan, Nudges)] as ModAI
+    [Speech & Translation\n(STT, LCS, Edge TTS, Dịch)] as ModSpeech
+    [Admin & ML Governance\n(CMS · Placement · Retrain TS)] as ModAdmin
+    ModAuth -[hidden]down- ModBattle
+    ModLearn -[hidden]down- ModGame
+    ModAI3D -[hidden]down- ModAI
+    ModReview -[hidden]down- ModSpeech
+    ModVideo -[hidden]down- ModAdmin
+  }
+}
+
+database "MariaDB\n(english_learning — 44 bảng\nInnoDB · mysql2 pool)" as DB
+database "model-weights.json\n& RAM MODEL_WEIGHTS\n(Hot-Reload)" as WeightsStore
+database "Local Media Store\n(/media/avatars)" as LocalMedia
+
+cloud "Dịch vụ Bên ngoài (External Services)" {
+  [DeepSeek API (DeepSeek V4.1)\n& Google Gemini (Fallback)] as ExtLLM
+  [AssemblyAI\n(STT REST & Realtime WS v3)] as ExtSTT
+  [Microsoft Edge TTS\n(msedge-tts Neural)] as ExtTTS
+  [YouTube (yt-dlp)\nMetadata & Subtitles] as ExtYT
+  [Cloudinary & Supabase\n(Avatar & Audio Storage)] as ExtMedia
+  [Google / Facebook OAuth\n& SMTP (Nodemailer)] as ExtAuth
+}
+
+WebLearner --> MW : HTTPS REST /api & NDJSON
+WebAdmin --> MW : HTTPS REST /api/admin
+MobileApp --> MW : HTTPS REST /api
+WebLearner <--> ModBattle : WebSocket /socket.io
+MobileApp <--> ModBattle : WebSocket /socket.io
+
+MW --> ModAuth
+MW --> ModLearn
+MW --> ModReview
+MW --> ModVideo
+MW --> ModBattle
+MW --> ModGame
+MW --> ModAI
+MW --> ModSpeech
+MW --> ModAdmin
+
+ModLearn --> ModAI3D : composeAdaptiveLesson() & NLP check
+ModAI3D --> WeightsStore : Đọc BKT/HLR/Policy trên RAM
+ModAdmin --> WeightsStore : Retrain & reloadModelWeights()
+
+ModAuth --> DB
+ModLearn --> DB
+ModReview --> DB
+ModVideo --> DB
+ModBattle --> DB
+ModGame --> DB
+ModAI --> DB
+ModAdmin --> DB
+
+ModAuth --> ExtAuth
+ModAuth --> ExtMedia
+ModAuth --> LocalMedia
+ModLearn --> ExtMedia
+ModVideo --> ExtYT
+ModVideo --> ExtLLM
+ModAI --> ExtLLM
+ModSpeech --> ExtSTT
+ModSpeech --> ExtTTS
+ModSpeech --> ExtLLM
+@enduml

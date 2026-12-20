@@ -1,0 +1,66 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC15 — Sơ đồ tuần tự Xem lại hội thoại và phản hồi luyện tập
+
+actor "Người học" as a
+boundary "BacTurboAssistant" as ui
+control "ai.service" as ai
+database "Kho dữ liệu trợ lý\n(ai.repository)" as r
+a -> ui: Mở Lịch sử
+ui -> ai: GET /ai/chats
+activate ai
+ai -> r: Đọc các phiên của người học
+activate r
+r -->> ai: Danh sách phiên
+deactivate r
+ai -->> ui: Lịch sử
+deactivate ai
+alt Có hội thoại
+  ui -->> a: Hiển thị danh sách
+  alt Mở một phiên
+    a -> ui: Chọn hội thoại
+    ui -> ai: GET hội thoại và phản hồi
+    activate ai
+    ai -> r: Đọc nội dung thuộc tài khoản
+    activate r
+    r -->> ai: Tin nhắn và góp ý nếu có
+    deactivate r
+    ai -->> ui: Hội thoại và phản hồi
+    deactivate ai
+    ui -->> a: Hiển thị tin nhắn cùng góp ý tương\nứng
+  else Xóa hội thoại
+    a -> ui: Xác nhận xóa
+    ui -> ai: DELETE /ai/chats/{id}
+    activate ai
+    ai -> r: Xóa phiên của người học
+    activate r
+    r -->> ai: Kết quả
+    deactivate r
+    ai -->> ui: Xác nhận xóa
+    deactivate ai
+    ui -->> a: Cập nhật lịch sử
+  end
+else Chưa có hội thoại
+  ui -->> a: Hiển thị lịch sử trống
+end
+@enduml

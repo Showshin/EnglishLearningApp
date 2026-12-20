@@ -1,0 +1,38 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC03  Kết thúc phiên đăng nhập
+end title
+
+|Người dùng|
+|Hệ thống|
+|Người dùng|
+start
+:Chọn Đăng xuất;
+|Hệ thống|
+:Kết thúc phiên trên thiết bị;
+:Hiển thị giao diện dành cho\nngười chưa đăng nhập;
+stop
+@enduml

@@ -1,0 +1,58 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC11  Dịch văn bản hoặc tệp Anh Việt
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+:Mở mục Dịch và chọn chiều dịch;
+|Hệ thống|
+:Hiển thị nguồn nhập;
+|Người học|
+if (Dùng nguồn nào?) then ([Văn bản])
+  :Nhập văn bản và chọn Dịch;
+else ([Tệp])
+  |Người học|
+  :Chọn tệp văn bản và yêu cầu\ndịch;
+endif
+|Hệ thống|
+:Kiểm tra nội dung nhận được;
+if (Đầu vào hợp lệ?) then ([Có])
+  :Thực hiện dịch;
+  if (Có bản dịch?) then ([Có])
+    :Lưu và hiển thị bản dịch;
+  else ([Không])
+    |Hệ thống|
+    :Báo lỗi và cho thử lại;
+  endif
+else ([Không])
+  |Hệ thống|
+  :Báo lỗi đầu vào và giữ nội dung\nđã nhập;
+endif
+stop
+@enduml

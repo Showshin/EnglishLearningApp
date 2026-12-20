@@ -1,0 +1,65 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC30 — Sơ đồ tuần tự Theo dõi và nhận thưởng nhiệm vụ
+
+actor "Người học" as a
+boundary "RewardsView" as ui
+control "gamification.service" as s
+control "gamification.repository" as r
+database "MariaDB" as db
+a -> ui: Mở mục Nhiệm vụ và phần thưởng
+ui -> s: GET /rewards
+activate s
+s -> r: Đọc quests, activity_events và\neconomy_ledger theo chu kỳ ngày/tuần
+activate r
+r -> db: Truy vấn tiến độ và lịch sử nhận
+activate db
+db -->> r: Dữ liệu nhiệm vụ và chuỗi ngày
+deactivate db
+r -->> s: Tiến độ từng nhiệm vụ
+deactivate r
+s -->> ui: Danh sách nhiệm vụ ngày và tuần
+deactivate s
+ui -->> a: Hiển thị tiến độ và nút nhận thưởng
+opt Người học chọn nhận thưởng nhiệm vụ đã hoàn thành
+  a -> ui: Chọn Nhận thưởng
+  ui -> s: POST /rewards/quests/{code}/claim
+  activate s
+  s -> r: Kiểm tra tiến độ và ghi sổ cái\ntrong transaction
+  activate r
+  r -> db: INSERT IGNORE economy_ledger\nvà cộng RC/XP/RP
+  activate db
+  db -->> r: Kết quả giao dịch
+  deactivate db
+  r -->> s: Đã cộng thưởng hoặc từ chối
+  deactivate r
+  alt Hợp lệ và chưa nhận
+    s -->> ui: Trả phần thưởng và số dư mới
+    ui -->> a: Cập nhật ví và trạng thái đã nhận
+  else Chưa đạt mục tiêu hoặc đã nhận
+    s -->> ui: Lỗi nghiệp vụ tương ứng
+    ui -->> a: Thông báo không thể nhận thưởng
+  end
+  deactivate s
+end
+@enduml

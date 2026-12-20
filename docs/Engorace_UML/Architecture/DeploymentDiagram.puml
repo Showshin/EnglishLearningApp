@@ -1,0 +1,80 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 130
+scale max 2600 width
+skinparam nodesep 16
+skinparam ranksep 26
+skinparam node {
+  BackgroundColor #F4F9FC
+  BorderColor #2B4C65
+  FontColor #102638
+}
+skinparam database {
+  BackgroundColor #FDF3E7
+  BorderColor #9E6B3B
+  FontColor #102638
+}
+skinparam cloud {
+  BackgroundColor #F4F6F8
+  BorderColor #5B6E7D
+  FontColor #102638
+}
+
+title Sơ đồ triển khai hệ thống (Deployment Diagram) — Engorace
+
+node "Tầng Thiết bị Người dùng (Client Devices)" {
+  node "Trình duyệt Web\n(Chrome / Edge / Safari)" as Browser {
+    artifact "Engorace Web SPA\n(React 19 + Vite Bundle)" as WebSPA
+    artifact "Admin Portal (/admin)\n(CMS + Tab Mô hình AI BKT/HLR)" as AdminSPA
+  }
+  node "Thiết bị Di động\n(Android / iOS)" as Mobile {
+    artifact "Engorace Mobile App\n(Expo / React Native 0.88)" as MobileBin
+  }
+}
+
+node "Tầng Cổng Mạng & Web Server" as EdgeServer {
+  component "Reverse Proxy / Static Host\n(HTTPS TLS, SPA History Fallback,\nProxy /api, /media, /socket.io)" as Proxy
+}
+
+node "Tầng Máy chủ Ứng dụng (Node.js 22+ & TypeScript)" as AppServer {
+  component "Express 5 REST API\n(Backend Service)" as ExpressAPI
+  component "Local Adaptive AI & ML Retrain\n(BKT · HLR · NLP · Đổi dạng câu\nRAM MODEL_WEIGHTS Hot-Reload)" as LocalAI
+  component "Socket.IO Battle Server\n(/socket.io)" as SocketSrv
+  folder "model-weights.json &\npublic/avatars" as DiskMedia
+}
+
+node "Tầng Cơ sở Dữ liệu (Database Server)" as DBServer {
+  database "MariaDB 10/11+\n(english_learning — 44 bảng\nInnoDB utf8mb4)" as MariaDB
+}
+
+cloud "Dịch vụ Đám mây Bên ngoài (External Cloud APIs)" as ExtCloud {
+  component "DeepSeek API (V4.1)\n(Bác Turbo · Dịch · Video)" as TH
+  component "Google Gemini API\n(Fallback LLM)" as Gemini
+  component "AssemblyAI API\n(REST & Realtime WS)" as AAI
+  component "Microsoft Edge TTS\n(Neural Voices)" as EdgeTTS
+  component "Cloudinary & Supabase\n(Avatar & Audio Storage)" as MediaCloud
+  component "YouTube / OAuth / SMTP" as SocialYT
+  TH -[hidden]down- EdgeTTS
+  Gemini -[hidden]down- MediaCloud
+  AAI -[hidden]down- SocialYT
+}
+
+Browser --> Proxy : HTTPS (443)
+Mobile --> Proxy : HTTPS / WSS (443)
+Proxy --> ExpressAPI : HTTP /api, /media
+Proxy <--> SocketSrv : WebSocket /socket.io
+ExpressAPI --> LocalAI : Suy luận cục bộ & Retrain thuần TS
+LocalAI --> DiskMedia : Đọc / ghi model-weights.json
+ExpressAPI --> MariaDB : TCP 3306 (mysql2 pool 10)
+SocketSrv --> MariaDB : TCP 3306
+ExpressAPI --> DiskMedia : Fallback Avatar I/O
+ExpressAPI --> TH : HTTPS
+ExpressAPI --> Gemini : HTTPS
+ExpressAPI --> AAI : HTTPS
+Browser ..> AAI : WSS Realtime STT (Ephemeral Token)
+ExpressAPI --> EdgeTTS : WSS
+ExpressAPI --> MediaCloud : HTTPS
+ExpressAPI --> SocialYT : HTTPS / SMTP
+@enduml

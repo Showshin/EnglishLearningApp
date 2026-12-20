@@ -1,0 +1,46 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC18  Xem hồ sơ và thành tích cá nhân
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+:Mở Hồ sơ;
+|Hệ thống|
+:Tập hợp thông tin, tiến độ, ví\nvà huy hiệu;
+:Hiển thị thông tin và thành\ntích cá nhân;
+if (Có huy hiệu?) then ([Có])
+  :Hiển thị các huy hiệu đã đạt;
+else ([Không])
+  |Hệ thống|
+  :Hiển thị trạng thái chưa có huy\nhiệu;
+endif
+|Người học|
+:Xem mục quan tâm;
+stop
+@enduml

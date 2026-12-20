@@ -1,0 +1,60 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC09 — Sơ đồ tuần tự Quản lý video YouTube cá nhân
+
+actor "Người học" as a
+boundary "VideoLearningView" as ui
+control "video.service" as v
+database "Kho video và từ vựng\n(video.repository)" as r
+actor "YouTube" as yt
+a -> ui: Chọn thao tác trong thư viện
+alt Thêm video
+  ui -> v: POST /videos/import
+  v -> r: Tra video trùng và số lượng đã nhập
+  activate r
+  r -->> v: Trạng thái kiểm tra
+  deactivate r
+  alt Liên kết và hạn mức hợp lệ
+    v -> yt: Lấy thông tin và phụ đề tiếng Anh
+    activate yt
+    yt -->> v: Nội dung nguồn hoặc lỗi
+    deactivate yt
+    opt Nguồn phù hợp
+      v -> v: Chia phụ đề thành đoạn luyện
+      v -> r: Lưu video và các đoạn
+      activate r
+      r -->> v: Video đã lưu
+      deactivate r
+    end
+  end
+else Gỡ video đã nhập
+  a -> ui: Xác nhận gỡ video
+  ui -> v: DELETE /videos/{id}
+  v -> r: Gỡ video theo quyền sở hữu
+  activate r
+  r -->> v: Trạng thái gỡ
+  deactivate r
+end
+v -->> ui: Kết quả thao tác hoặc lỗi
+ui -->> a: Cập nhật thư viện hoặc báo lý do
+@enduml

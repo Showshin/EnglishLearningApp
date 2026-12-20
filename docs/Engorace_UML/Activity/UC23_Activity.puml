@@ -1,0 +1,68 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC23  Đặt và quản lý nhắc học
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+:Mở Bác Turbo và chọn
+Đặt lời nhắc hoặc Xem nhắc đã đặt;
+|Hệ thống|
+if (Thao tác được chọn?) then ([Đặt lời nhắc])
+  :Xem yêu cầu và xác định thời
+điểm nhắc học;
+  if (Có thời điểm rõ ràng?) then ([Có])
+    :Hiển thị đề xuất nhắc học;
+    |Người học|
+    :Xác nhận đặt lời nhắc hoặc Bỏ qua;
+    |Hệ thống|
+    if (Người học xác nhận?) then ([Xác nhận])
+      :Kiểm tra thời điểm và lưu lời
+nhắc;
+      if (Lưu được?) then ([Có])
+        :Cập nhật lịch nhắc;
+      else ([Không])
+        :Báo không đặt được lời nhắc;
+      endif
+    else ([Bỏ qua])
+      :Giữ lịch nhắc hiện tại;
+    endif
+  else ([Không])
+    :Hỏi lại thời điểm cần nhắc;
+  endif
+else ([Xem nhắc đã đặt])
+  :Hiển thị danh sách lịch nhắc;
+  |Người học|
+  :Chọn mở đích học hoặc bỏ lời
+nhắc;
+  |Hệ thống|
+  :Mở hoạt động hoặc cập nhật danh
+sách;
+endif
+stop
+@enduml

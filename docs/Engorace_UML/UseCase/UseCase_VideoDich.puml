@@ -1,0 +1,52 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #102638
+left to right direction
+skinparam linetype polyline
+skinparam nodesep 14
+skinparam ranksep 24
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #587D91
+}
+skinparam usecase {
+  BackgroundColor #EAF6FC
+  BorderColor #34586D
+  FontColor #102638
+}
+skinparam actor {
+  BorderColor #243746
+  FontColor #102638
+}
+
+title Use case Engorace  Video và dịch thuật
+
+actor "Người học" as n
+actor "YouTube" as yt <<service>>
+actor "Dịch vụ mô hình\nvăn bản" as ai <<service>>
+actor "Nhận dạng giọng nói" as stt <<service>>
+
+rectangle "Engorace" {
+  usecase "UC08\nLuyện nghe và nói theo video" as UC08
+  usecase "UC09\nQuản lý video YouTube cá nhân" as UC09
+  usecase "UC10\nQuản lý sổ từ vựng" as UC10
+  usecase "UC11\nDịch văn bản hoặc tệp Anh\nViệt" as UC11
+  usecase "UC12\nTra cứu nghĩa của một từ" as UC12
+  usecase "UC13\nXem và xóa lịch sử dịch" as UC13
+}
+
+n -- UC08
+n -- UC09
+n -- UC10
+n -- UC11
+n -- UC12
+n -- UC13
+UC08 -- stt
+UC09 -- yt
+UC11 -- ai
+UC12 -- ai
+@enduml

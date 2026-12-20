@@ -1,0 +1,55 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #102638
+left to right direction
+skinparam linetype polyline
+skinparam nodesep 14
+skinparam ranksep 24
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #587D91
+}
+skinparam usecase {
+  BackgroundColor #EAF6FC
+  BorderColor #34586D
+  FontColor #102638
+}
+skinparam actor {
+  BorderColor #243746
+  FontColor #102638
+}
+
+title Use case Engorace  Tài khoản và truy cập
+
+actor "Khách" as k
+actor "Người học" as n
+actor "Quản trị viên" as q
+actor "Dịch vụ email" as mail <<service>>
+actor "Google hoặc Facebook" as identity <<service>>
+
+rectangle "Engorace" {
+  usecase "UC01\nĐăng ký tài khoản qua email" as UC01
+  usecase "UC02\nĐăng nhập hệ thống" as UC02
+  usecase "UC03\nKết thúc phiên đăng nhập" as UC03
+  usecase "UC04\nCập nhật hồ sơ và bảo mật tài\nkhoản" as UC04
+  usecase "UC19\nTùy chỉnh giao diện và ngôn\nngữ" as UC19
+  usecase "UC20\nLuyện thử video công khai" as UC20
+}
+
+k -- UC01
+k -- UC02
+q -- UC02
+n -- UC03
+q -- UC03
+n -- UC04
+k -- UC19
+n -- UC19
+k -- UC20
+UC01 -- mail
+UC02 -- identity
+UC04 -- identity
+@enduml

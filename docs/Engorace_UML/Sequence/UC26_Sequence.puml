@@ -1,0 +1,52 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC26 — Sơ đồ tuần tự Quản lý danh mục vật phẩm
+
+actor "Quản trị viên" as a
+boundary "AdminShopPanel" as ui
+control "admin.catalog.service" as api
+database "Kho danh mục\n(admin.catalog.repository)" as r
+a -> ui: Mở quản lý Cửa hàng
+ui -> api: GET /admin/shop-items
+activate api
+api -> r: Đọc danh mục vật phẩm
+activate r
+r -->> api: Danh mục
+deactivate r
+api -->> ui: Dữ liệu vật phẩm
+deactivate api
+ui -->> a: Hiển thị danh mục
+a -> ui: Chọn thêm, sửa hoặc xác nhận xóa
+ui -> api: Gửi thao tác trên /admin/shop-items
+alt Yêu cầu được chấp nhận
+  api -> r: Lưu thay đổi vật phẩm
+  activate r
+  r -->> api: Kết quả cập nhật
+  deactivate r
+  api -->> ui: Xác nhận
+  ui -->> a: Làm mới danh mục
+else Mã trùng hoặc cấu hình không hợp lệ
+  api -->> ui: Lỗi dữ liệu
+  ui -->> a: Hiển thị lỗi và giữ danh mục cũ
+end
+@enduml

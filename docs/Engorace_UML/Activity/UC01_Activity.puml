@@ -1,0 +1,71 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC01  Đăng ký tài khoản qua email
+end title
+
+|Khách|
+|Hệ thống|
+|Khách|
+start
+:Chọn Đăng ký;
+|Hệ thống|
+:Hiển thị biểu mẫu đăng ký;
+|Khách|
+:Nhập thông tin và gửi
+yêu cầu;
+|Hệ thống|
+:Kiểm tra dữ liệu và địa chỉ
+email;
+if (Yêu cầu hợp lệ?) then ([Hợp lệ])
+  :Gửi mã xác nhận và mở bước nhập
+mã;
+  repeat
+    |Khách|
+    :Nhập mã xác nhận (hoặc yêu cầu
+gửi lại mã mới);
+    |Hệ thống|
+    if (Yêu cầu gửi lại mã?) then ([Gửi lại])
+      :Gửi mã mới khi hết thời gian
+chờ;
+    else ([Xác nhận mã])
+      :Kiểm tra mã, hạn dùng và lượt
+thử;
+      if (Mã được chấp nhận?) then ([Có])
+      else ([Không])
+        :Thông báo lỗi mã xác nhận;
+      endif
+    endif
+  repeat while (Chưa xác minh và khách
+tiếp tục?) is ([Thử tiếp]) not ([Dừng lặp])
+  if (Mã đã xác minh?) then ([Có])
+    :Tạo tài khoản và mở lộ trình;
+  else ([Không])
+  endif
+else ([Không hợp lệ])
+  :Báo lỗi và cho sửa thông tin;
+endif
+stop
+@enduml

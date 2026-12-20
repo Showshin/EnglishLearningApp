@@ -1,0 +1,73 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam activity {
+  BackgroundColor #EAF5FA
+  BorderColor #2B4C65
+  DiamondBackgroundColor #FFF8E7
+  DiamondBorderColor #9E6B3B
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam ConditionEndStyle hline
+
+title Kiến trúc luồng xử lý AI & Giọng nói (Bác Turbo Pipeline)
+
+start
+:Người học gửi câu hỏi bằng văn bản\nhoặc ghi âm qua VoiceOrb / BacTurboAssistant;
+
+if (Đầu vào là giọng nói?) then ([Có])
+  if (BUDDY_STREAMING_STT bật\nvà trình duyệt hỗ trợ?) then ([Streaming])
+    :Lấy ephemeral token từ\nPOST /api/buddy/voice/session;
+    :AudioWorklet 16kHz gửi PCM 50ms qua WebSocket\ntới AssemblyAI-STT-3.7-Realtime;
+  else ([REST Fallback])
+    :Gửi audio thô tới POST /api/speech/transcribe\n(AssemblyAI REST upload → transcript → poll);
+  endif
+  if (Nhận dạng thành công?) then ([Có chữ])
+    :Tiếp tục xử lý nội dung câu hỏi;
+  else ([NO_SPEECH / Lỗi])
+    :Thông báo thu âm lại hoặc chuyển sang nhập chữ;
+  endif
+else ([Văn bản])
+endif
+
+if (Có nội dung hợp lệ để xử lý?) then ([Có])
+  :Client kiểm tra lệnh điều hướng cục bộ\n(routeVoiceCommand);
+  if (Khớp lệnh cục bộ?) then ([Có])
+    :Điều hướng tab / mở màn hình ngay lập tức;
+  else ([Gửi POST /api/buddy/ask])
+    :Backend kiểm tra Fast-Path quy tắc\n(chào hỏi, ví RC/XP, số thẻ ôn tập, bài N,\nvideo, Gara, kế hoạch theo phút, nhắc học);
+
+    if (Khớp Fast-Path tất định?) then ([Có — 0 lời gọi LLM])
+      :Tổng hợp câu trả lời từ dữ liệu MariaDB thực tế\nvà kiểm tra quyền truy cập đích điều hướng;
+    else ([Cần suy luận ngôn ngữ tự nhiên])
+      :Nạp ngữ cảnh tối giản theo lượt (tiến độ, từ vựng,\nlịch sử 48 tin nhắn gần nhất);
+      :Gọi Primary LLM: DeepSeek API\n(DeepSeek V4.1 Flash — Prompt Prefix Cache);
+      if (Primary phản hồi trước 4s\nvà không lỗi?) then ([Thành công])
+        :Stream NDJSON (draft → answer);
+      else ([Hedged Fallback sau 4s / Lỗi])
+        :Kích hoạt song song Fallback LLM\n(Google Gemini 3.5 Flash-Lite / 2.5 Flash);
+        if (Fallback thành công?) then ([Có])
+          :Trả phản hồi đã chuẩn hóa;
+        else ([Tất cả nhà cung cấp lỗi])
+          :Dùng Offline Coach Fallback tất định;
+        endif
+      endif
+    endif
+
+    :Xác thực danh sách đích điều hướng (tối đa 3 action)\nvà gợi ý nhắc học nếu có;
+
+    if (Người học hỏi bằng giọng nói\nvà đang bật âm thanh?) then ([Có])
+      :Gọi POST /api/speech/synthesize\n(Edge Neural TTS: en-US-AriaNeural / vi-VN-HoaiMyNeural\nLRU Cache 64 MiB + tái sử dụng kết nối 20s);
+      :Phát âm thanh MP3 & hiển thị Spotlight nếu có;
+    else ([Tắt tiếng / Văn bản])
+      :Hiển thị phản hồi & các nút điều hướng;
+    endif
+  endif
+else ([Không — đã báo lỗi thu âm])
+endif
+stop
+@enduml

@@ -1,0 +1,48 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC20 — Sơ đồ tuần tự Luyện thử video công khai
+
+actor "Khách" as a
+boundary "DemoVideoPanel" as ui
+control "video.controller" as api
+database "Kho video và từ vựng\n(video.repository)" as r
+a -> ui: Mở phần luyện thử
+ui -> api: GET /demo/video
+api -> r: Tìm video mẫu và các đoạn xem thử\nqua video.service
+activate r
+r -->> api: Dữ liệu mẫu nếu có
+deactivate r
+alt Có video mẫu
+  api -->> ui: Video và các đoạn xem thử
+  ui -->> a: Mở bài luyện thử
+  loop Các đoạn mẫu
+    a -> ui: Nghe rồi gửi phần gõ lại
+    ui -> ui: Đối chiếu phụ đề trong PracticeView
+    ui -->> a: Hiển thị kết quả đoạn
+  end
+  ui -->> a: Mời đăng ký khi hết phần thử
+else Không tải được video mẫu
+  api -->> ui: Không khả dụng hoặc lỗi
+  ui -->> a: Hiển thị trạng thái phù hợp
+end
+@enduml

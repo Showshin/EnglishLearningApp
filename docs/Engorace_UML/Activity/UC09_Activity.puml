@@ -1,0 +1,57 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC09  Quản lý video YouTube cá nhân
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+:Mở thư viện video;
+:Chọn thao tác (Thêm liên kết
+YouTube hoặc Gỡ video đã nhập);
+|Hệ thống|
+if (Thao tác được chọn?) then ([Thêm video])
+  :Kiểm tra liên kết, video trùng
+và hạn mức;
+  if (Yêu cầu hợp lệ?) then ([Có])
+    :Lấy phụ đề tiếng Anh và chuẩn
+bị các đoạn luyện;
+    if (Phụ đề dùng được?) then ([Có])
+      :Lưu video và hiển thị trong thư
+viện;
+    else ([Không])
+      :Báo không nhập được video;
+    endif
+  else ([Không])
+    :Báo lý do và giữ thư viện cũ;
+  endif
+else ([Gỡ video đã nhập])
+  :Kiểm tra quyền và cập nhật thư
+viện hoặc báo lỗi;
+endif
+stop
+@enduml

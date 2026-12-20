@@ -1,0 +1,287 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 130
+scale max 2800 width
+skinparam nodesep 18
+skinparam ranksep 28
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #F4F9FC
+  BorderColor #2B4C65
+  HeaderBackgroundColor #D9EAF5
+  FontColor #102638
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #6C8CA0
+  FontColor #102638
+}
+
+title Sơ đồ lớp miền nghiệp vụ (Class Diagram) — Hệ thống Engorace (37 Thực thể cốt lõi)
+
+package "Tài khoản & Xác thực" {
+  class User {
+    +id: BIGINT
+    +username: VARCHAR
+    +email: VARCHAR
+    +display_name: VARCHAR
+    +avatar_url: VARCHAR
+    +xp: INT
+    +coins: INT
+    +streak: SMALLINT
+    +role: ENUM(learner, admin)
+    +league_tier: ENUM(coal..diamond)
+    +password_set: TINYINT
+  }
+  class UserProvider {
+    +id: INT
+    +provider: ENUM(google, facebook)
+    +provider_user_id: VARCHAR
+  }
+  class PendingRegistration {
+    +id: INT
+    +email: VARCHAR
+    +otp_hash: CHAR(64)
+    +expires_at: DATETIME
+  }
+}
+
+package "Giáo trình 20 Chủ đề & Học vượt" {
+  class Stage {
+    +id: INT
+    +code: VARCHAR
+    +title: VARCHAR
+    +cefr_level: ENUM(A1..C2)
+    +sort_order: INT
+  }
+  class Lesson {
+    +id: INT
+    +code: VARCHAR
+    +title: VARCHAR
+    +topic: VARCHAR
+    +sort_order: INT
+  }
+  class Question {
+    +id: INT
+    +question_text: TEXT
+    +question_type: VARCHAR(40)
+    +skill: VARCHAR(30)
+    +topic: VARCHAR(100)
+    +grammar_point: VARCHAR(120)
+    +difficulty_level: TINYINT
+    +is_for_placement: TINYINT
+    +is_for_final_test: TINYINT
+  }
+  class Answer {
+    +id: INT
+    +answer_text: VARCHAR
+    +is_correct: TINYINT
+  }
+  class StageTest {
+    +id: INT
+    +stage_id: INT
+    +pass_score: TINYINT
+    +question_count: INT
+  }
+  class StageTestAttempt {
+    +id: INT
+    +score: DECIMAL
+    +status: ENUM
+    +skill_breakdown_json: TEXT
+  }
+  class UserStageProgress {
+    +user_id: BIGINT
+    +stage_id: INT
+    +status: ENUM
+    +best_score: DECIMAL
+  }
+  class Progress {
+    +status: ENUM
+    +score: DECIMAL
+    +attempts: INT
+    +completed_at: DATETIME
+  }
+}
+
+package "AI Ba Chiều (BKT · HLR · NLP) & Đầu vào" {
+  class LearningAnswerAttempt {
+    +id: BIGINT
+    +user_id: BIGINT
+    +question_id: INT
+    +submitted_answer: TEXT
+    +is_correct: TINYINT
+    +response_time_ms: INT
+    +created_at: TIMESTAMP
+  }
+  class UserAdaptiveDecision {
+    +id: BIGINT
+    +stage_id: INT
+    +steering_mode: VARCHAR
+    +primary_focus_skill: VARCHAR
+    +focus_grammar_point: VARCHAR
+    +evidence_snapshot_json: JSON
+  }
+  class UserLearningProfile {
+    +user_id: BIGINT
+    +goal: ENUM
+    +daily_minutes: INT
+    +estimated_level: VARCHAR
+  }
+  class PlacementAttempt {
+    +id: BIGINT
+    +status: ENUM
+    +recommended_level: VARCHAR
+    +skill_scores_json: JSON
+  }
+  class PlacementConfig {
+    +id: INT
+    +total_questions: INT
+    +cross_skill_floor_pct: INT
+    +min_skills_above_floor: INT
+  }
+  class ReviewItem {
+    +kind: ENUM(word, question)
+    +ease: DECIMAL(4,2)
+    +interval_days: INT
+    +repetitions: INT
+    +lapses: INT
+    +due_at: DATETIME
+  }
+  class ModelWeightsConfig <<RAM / JSON>> {
+    +version: VARCHAR
+    +bkt_recognition: BktParams
+    +bkt_production: BktParams
+    +hlr_theta: Vector5D
+    +policy: AdaptivePolicy
+  }
+}
+
+package "Video & Từ vựng" {
+  class VideoLesson {
+    +id: INT
+    +title: VARCHAR
+    +cefr_level: ENUM(A1..C2)
+    +duration_seconds: INT
+    +published_at: DATETIME
+  }
+  class VideoSegment {
+    +id: INT
+    +start_ms: INT
+    +end_ms: INT
+    +text_en: TEXT
+  }
+  class SavedWord {
+    +id: INT
+    +word: VARCHAR
+    +ipa: VARCHAR
+    +meaning_vi: TEXT
+  }
+}
+
+package "Đấu trường & Trò chơi hóa" {
+  class Match {
+    +id: INT
+    +status: ENUM
+    +winner_user_id: BIGINT
+  }
+  class BattleWord {
+    +id: INT
+    +word_en: VARCHAR
+    +translation_vi: VARCHAR
+    +cefr_level: ENUM(A1..C2)
+  }
+  class ShopItem {
+    +id: INT
+    +slot: ENUM(car,frame,nameplate,booster)
+    +price: INT
+  }
+  class EconomyLedger {
+    +id: BIGINT
+    +currency: ENUM(rc, xp, rp)
+    +amount: INT
+    +source_type: VARCHAR
+  }
+  class SeasonStanding {
+    +season_id: INT
+    +tier: ENUM(coal..diamond)
+    +race_points: INT
+  }
+  class Quest {
+    +id: INT
+    +kind: ENUM(daily, weekly)
+    +target: INT
+  }
+}
+
+package "Trợ lý AI Bác Turbo, Nhắc học & Dịch" {
+  class Chat {
+    +id: INT
+    +topic: ENUM
+    +title: VARCHAR
+  }
+  class Message {
+    +id: INT
+    +role: ENUM(USER, AI, SYSTEM)
+    +content: TEXT
+  }
+  class AIFeedback {
+    +id: INT
+    +type: ENUM
+    +corrected_text: TEXT
+  }
+  class StudyReminder {
+    +id: INT
+    +title: VARCHAR
+    +due_at: DATETIME
+  }
+  class Translation {
+    +id: INT
+    +original_text: TEXT
+    +translated_text: TEXT
+  }
+}
+
+User "1" -- "0..*" UserProvider
+User "1" -- "0..1" UserLearningProfile
+User "1" -- "0..*" PlacementAttempt
+User "1" -- "0..*" UserStageProgress
+User "1" -- "0..*" Progress
+User "1" -- "0..*" LearningAnswerAttempt
+User "1" -- "0..*" UserAdaptiveDecision
+User "1" -- "0..*" ReviewItem
+User "1" -- "0..*" SavedWord
+User "1" -- "0..*" EconomyLedger
+User "1" -- "0..*" SeasonStanding
+User "1" -- "0..*" Chat
+User "1" -- "0..*" StudyReminder
+User "1" -- "0..*" Translation
+User "2" -- "0..*" Match
+User "0..*" -- "0..*" ShopItem : inventory / equip
+
+Stage "1" *-- "9" Lesson
+Stage "1" -- "0..1" StageTest
+StageTest "1" -- "0..*" StageTestAttempt
+Lesson "1" *-- "1..*" Question
+Question "1" *-- "0..*" Answer
+Question "1" -- "0..*" LearningAnswerAttempt
+Lesson "1" -- "0..*" Progress
+ModelWeightsConfig ..> UserAdaptiveDecision : BKT / HLR inference
+
+VideoLesson "1" *-- "1..*" VideoSegment
+VideoLesson "0..1" -- "0..*" SavedWord
+Match "1" -- "0..*" BattleWord : match_answers
+
+Chat "1" *-- "0..*" Message
+Message "1" -- "0..*" AIFeedback
+
+' Arrange packages in 2 balanced rows so width stays compact & crisp
+"Tài khoản & Xác thực" -[hidden]right- "Giáo trình 20 Chủ đề & Học vượt"
+"Giáo trình 20 Chủ đề & Học vượt" -[hidden]right- "AI Ba Chiều (BKT · HLR · NLP) & Đầu vào"
+"Tài khoản & Xác thực" -[hidden]down- "Video & Từ vựng"
+"Giáo trình 20 Chủ đề & Học vượt" -[hidden]down- "Đấu trường & Trò chơi hóa"
+"AI Ba Chiều (BKT · HLR · NLP) & Đầu vào" -[hidden]down- "Trợ lý AI Bác Turbo, Nhắc học & Dịch"
+@enduml

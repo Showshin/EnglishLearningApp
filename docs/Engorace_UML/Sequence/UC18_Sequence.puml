@@ -1,0 +1,51 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC18 — Sơ đồ tuần tự Xem hồ sơ và thành tích cá nhân
+
+actor "Người học" as a
+boundary "ProfileView" as ui
+control "AuthContext" as auth
+control "WalletContext" as game
+control "LearningContext" as learn
+control "badges.controller" as badge
+a -> ui: Mở Hồ sơ
+ui -> auth: Đọc tài khoản đang đăng nhập
+activate auth
+auth -->> ui: Hồ sơ người học
+deactivate auth
+ui -> game: Đọc ví và chuỗi ngày học hiện tại
+activate game
+game -->> ui: Số dư và chuỗi ngày học
+deactivate game
+ui -> learn: Đọc tiến độ lộ trình đang dùng
+activate learn
+learn -->> ui: Tiến độ tổng hợp
+deactivate learn
+ui -> badge: GET /badges/me
+activate badge
+badge -->> ui: Huy hiệu đã đạt hoặc danh sách\ntrống
+deactivate badge
+ui -->> a: Hiển thị hồ sơ và thành tích khả\ndụng
+a -> ui: Chọn mục cần xem
+ui -->> a: Hiển thị chi tiết mục đã chọn
+@enduml

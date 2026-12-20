@@ -1,0 +1,69 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC02 — Sơ đồ tuần tự Đăng nhập hệ thống
+
+actor "Người dùng" as a
+boundary "Màn đăng nhập" as ui
+control "auth.controller" as c
+control "auth.service" as s
+database "Kho tài khoản\n(auth.repository)" as r
+actor "Google hoặc\nFacebook" as p
+a -> ui: Mở chức năng đăng nhập
+ui -->> a: Hiện các phương thức đăng nhập
+a -> ui: Chọn phương thức và cung cấp thông tin
+opt Đăng nhập qua Google hoặc Facebook
+  ui -> p: Mở bước xác thực của nhà cung cấp
+  p -->> ui: Thông tin xác thực hoặc trạng thái hủy
+end
+alt Có thông tin để gửi đăng nhập
+  ui -> c: Gửi yêu cầu đăng nhập
+  activate c
+  c -> s: Xác thực theo phương thức đã chọn
+  activate s
+  alt Email và mật khẩu
+    s -> r: Tìm tài khoản theo email
+    r -->> s: Thông tin tài khoản nếu có
+    s -> s: Kiểm tra mật khẩu
+  else Google hoặc Facebook
+    s -> p: Xác minh định danh
+    p -->> s: Định danh hoặc lỗi
+    opt Định danh được xác minh
+      s -> r: Tìm hoặc tạo tài khoản phù hợp
+      r -->> s: Tài khoản hoặc lý do từ chối
+    end
+  end
+  s -->> c: Kết quả xác thực
+  deactivate s
+  c -->> ui: Phiên và vai trò hoặc thông báo lỗi
+  deactivate c
+  alt Xác thực thành công và có quyền vào khu vực
+    ui -->> a: Mở khu vực được phép truy cập
+  else Đã xác thực nhưng thiếu quyền quản trị
+    ui -->> a: Báo thiếu quyền quản trị
+  else Xác thực không thành công
+    ui -->> a: Báo lỗi và cho thử lại
+  end
+else Hủy xác thực ngoài hoặc bị nhà cung cấp từ chối
+  ui -->> a: Giữ màn đăng nhập
+end
+@enduml

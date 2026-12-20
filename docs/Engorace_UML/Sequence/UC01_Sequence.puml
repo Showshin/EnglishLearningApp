@@ -1,0 +1,94 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC01 — Sơ đồ tuần tự Đăng ký tài khoản qua email
+
+actor "Khách" as a
+boundary "RegisterForm" as ui
+control "auth.controller" as c
+control "auth.service" as s
+database "Kho tài khoản\n(auth.repository)" as r
+actor "Dịch vụ email" as mail
+a -> ui: Chọn đăng ký
+ui -->> a: Biểu mẫu đăng ký
+a -> ui: Gửi thông tin đăng ký
+ui -> c: POST /auth/register/start
+activate c
+c -> s: startRegistration(thông tin)
+activate s
+s -> r: Kiểm tra email và lưu đăng ký chờ
+r -->> s: Trạng thái kiểm tra
+alt Dữ liệu hợp lệ và email chưa được dùng
+  s -> mail: Gửi mã xác nhận
+  mail -->> s: Thư được tiếp nhận
+  s -->> c: Yêu cầu nhập mã
+  c -->> ui: Trạng thái chờ xác nhận
+  ui -->> a: Hiển thị bước nhập mã
+else Thông tin đăng ký bị từ chối
+  s -->> c: Lỗi kiểm tra thông tin
+  c -->> ui: Lý do từ chối
+  ui -->> a: Giữ biểu mẫu để khách sửa
+end
+deactivate s
+deactivate c
+opt Đã gửi mã xác nhận
+  loop Chưa xác nhận và khách tiếp tục
+    opt Khách yêu cầu mã mới
+      a -> ui: Chọn Gửi lại mã
+      ui -> c: POST /auth/register/resend
+      activate c
+      c -> s: resendRegistrationOtp(email)
+      activate s
+      s -> r: Cập nhật mã nếu đủ điều kiện
+      r -->> s: Trạng thái cập nhật mã
+      opt Có mã mới
+        s -> mail: Gửi mã xác nhận mới
+        mail -->> s: Thư được tiếp nhận
+      end
+      s -->> c: Kết quả gửi lại
+      deactivate s
+      c -->> ui: Trạng thái gửi lại
+      deactivate c
+    end
+    a -> ui: Nhập mã và xác nhận
+    ui -> c: POST /auth/register/verify
+    activate c
+    c -> s: verifyRegistration(email, mã)
+    activate s
+    s -> r: Đọc đăng ký chờ
+    r -->> s: Thông tin xác minh
+    alt Mã hợp lệ
+      s -> r: Tạo tài khoản
+      r -->> s: Tài khoản mới
+      s -->> c: Phiên và tài khoản
+      c -->> ui: Đăng ký thành công
+      ui -->> a: Mở lộ trình
+    else Mã bị từ chối
+      s -->> c: Lý do từ chối
+      c -->> ui: Lỗi xác nhận
+      ui -->> a: Cho thử lại hoặc yêu cầu mã mới
+    end
+    deactivate s
+    deactivate c
+  end
+end
+@enduml

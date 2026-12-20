@@ -1,0 +1,84 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC16 — Sơ đồ tuần tự Đối đầu từ vựng
+
+actor "Người học" as a
+boundary "ngườiChơi : ArenaView" as ui
+control "battle.socket" as socket
+database "Kho kết quả thi đấu\n(battle.repository)" as r
+boundary "đốiThủ : ArenaView" as opp
+actor "Đối thủ" as oa
+a ->> ui: Tìm đối thủ
+ui ->> socket: match:join
+alt Hủy khi đang chờ
+  a ->> ui: Dừng tìm
+  ui ->> socket: match:leave
+else Ghép được đối thủ
+  socket -> r: Lấy bộ từ và khởi tạo trận
+  activate r
+  r -->> socket: Dữ liệu trận
+  deactivate r
+  socket ->> ui: match:found
+  socket ->> opp: match:found
+  opp ->> oa: Hiển thị thông tin trận
+  loop Còn vòng và trận tiếp tục
+    socket ->> ui: game:question
+    socket ->> opp: game:question
+    opt Đến mốc mở gợi ý
+      socket ->> ui: game:hint
+      socket ->> opp: game:hint
+    end
+    a ->> ui: Gửi đáp án
+    ui ->> socket: game:answer
+    opt Đối thủ gửi đáp án
+      oa ->> opp: Nhập đáp án
+      opp ->> socket: game:answer
+    end
+    socket -> socket: So khớp đáp án và xét hết giờ
+    socket ->> ui: game:roundEnd
+    socket ->> opp: game:roundEnd
+    opt Mất kết nối trong trận
+      alt Kết nối lại đúng hạn
+        ui ->> socket: game:resume
+        socket ->> ui: Trạng thái trận được khôi phục
+      else Hết thời gian chờ
+        socket -> r: Ghi kết quả hoặc hủy trận theo\ntrạng thái
+        activate r
+        r -->> socket: Trạng thái lưu
+        deactivate r
+        socket ->> opp: game:finish nếu đối thủ còn kết nối
+      end
+    end
+  end
+  opt Trận hoàn tất đủ số vòng
+    socket -> r: Lưu kết quả và xử lý quyền nhận\nthưởng
+    activate r
+    r -->> socket: Kết quả đã lưu
+    deactivate r
+    socket ->> ui: game:finish
+    socket ->> opp: game:finish
+    ui ->> a: Hiển thị tổng kết trận
+    opp ->> oa: Hiển thị tổng kết nếu còn kết nối
+  end
+end
+@enduml

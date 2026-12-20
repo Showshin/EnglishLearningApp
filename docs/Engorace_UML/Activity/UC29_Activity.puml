@@ -1,0 +1,48 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC29  Xem thống kê vận hành
+end title
+
+|Quản trị viên|
+|Hệ thống|
+|Quản trị viên|
+start
+:Chọn mục thống kê hoặc khoảng\nthời gian;
+|Hệ thống|
+:Tải và tổng hợp số liệu;
+if (Tải thành công?) then ([Có])
+  if (Có dữ liệu phù hợp?) then ([Có])
+    :Hiển thị chỉ số, biểu đồ hoặc\ndanh sách;
+  else ([Không])
+    |Hệ thống|
+    :Hiển thị trạng thái trống;
+  endif
+else ([Không])
+  |Hệ thống|
+  :Báo lỗi và cho tải lại;
+endif
+stop
+@enduml

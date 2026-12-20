@@ -5,10 +5,32 @@ bài học có cấu trúc, luyện nghe qua video YouTube, ôn từ vựng theo
 ngắt quãng, và thi đấu từ vựng thời gian thực với người khác. Trợ lý **Bác Turbo**
 nhận câu hỏi bằng giọng nói hoặc văn bản, tra cứu tài nguyên và gợi ý nội dung học tiếp.
 
+[Website Deploy (Vercel)](https://engorace-web.vercel.app) ·
+[Kho mã nguồn GitHub](https://github.com/Showshin/EnglishLearningApp) ·
 [Backend và API](backend/README.md) · [Web và triển khai](web/README.md) ·
 [Thuật toán AI Ba Chiều (BKT · HLR · NLP)](thuat_toan_ai_ba_chieu.md) ·
 [Kiến trúc và benchmark AI](backend/src/modules/ai/README.md) ·
 [Tài nguyên Gara](web/src/components/cosmetics/garage/README.md)
+
+---
+
+## Hồ sơ Khóa luận Tốt nghiệp (N141) & Minh chứng Kiểm định
+
+| Hạng mục | Tệp / Liên kết | Mô tả |
+|---|---|---|
+| **Website trực tuyến** | https://engorace-web.vercel.app | Bản triển khai chính thức (Vercel Frontend + Altare Singapore Backend + MariaDB) |
+| **Báo cáo KLTN (Word)** | [docs/N141_UngDungHocTiengAnh_KLTN.docx](docs/N141_UngDungHocTiengAnh_KLTN.docx) | Báo cáo đầy đủ theo chuẩn Khoa CNTT — IUH (33 bộ UML, 44 bảng DB, Benchmark AI & Load Test) |
+| **Slide bảo vệ** | [docs/N141_UngDungHocTiengAnh_Slide.pptx](docs/N141_UngDungHocTiengAnh_Slide.pptx) | Bộ 9 slide thuyết trình tối giản, có công thức và biểu đồ thực nghiệm BKT · HLR · NLP |
+| **Bản kiểm tra đạo văn** | [docs/N141_UngDungHocTiengAnh_KLTN_CheckDaoVan.docx](docs/N141_UngDungHocTiengAnh_KLTN_CheckDaoVan.docx) | Bản thuần chữ nộp hệ thống Turnitin IUH (**ID Turnitin: `3119098021`**) |
+| **Kết quả Turnitin (`5%`)** | [docs/N141_UngDungHocTiengAnh_Turnitin_5Percent.png](docs/N141_UngDungHocTiengAnh_Turnitin_5Percent.png) | Minh chứng tỷ lệ tương đồng **5%** (đạt chuẩn yêu cầu Khoa CNTT — IUH) |
+| **Video kiểm thử Production** | [docs/N141_Demo_KiemThu_Production_AI.mp4](docs/N141_Demo_KiemThu_Production_AI.mp4) | Video Full HD 1080p quay kiểm thử thật 7 học viên + Admin Live Retrain trực tiếp trên web deploy |
+| **Bộ 33 sơ đồ UML & Kiến trúc** | [docs/Engorace_UML/](docs/Engorace_UML/) | Toàn bộ mã nguồn PlantUML và ảnh PNG độ phân giải cao (UseCase, Activity, Sequence, Architecture) |
+| **Giải trình lộ trình CEFR** | [docs/GIAI_TRINH_NOI_DUNG_BAI_HOC_CEFR.docx](docs/GIAI_TRINH_NOI_DUNG_BAI_HOC_CEFR.docx) | Giải trình cấu trúc 20 chủ đề, 180 bài học, 2.332 câu hỏi theo khung CEFR |
+| **Liên kết GitHub chính thức** | [docs/N141_UngDungHocTiengAnh_LinkGitHub.txt](docs/N141_UngDungHocTiengAnh_LinkGitHub.txt) | `https://github.com/Showshin/EnglishLearningApp` |
+
+### Minh chứng kiểm tra đạo văn Turnitin (5% — ID: 3119098021)
+
+![Kết quả kiểm tra đạo văn Turnitin 5%](docs/N141_UngDungHocTiengAnh_Turnitin_5Percent.png)
 
 ---
 
@@ -51,8 +73,10 @@ nhận câu hỏi bằng giọng nói hoặc văn bản, tra cứu tài nguyên 
 ### Cấu trúc thư mục
 
 ```
-backend/   API Express, các module nghiệp vụ, script và test
-web/       Ứng dụng React cho người học và trang /admin
+backend/   API Express, thuật toán AI Ba Chiều (BKT/HLR/NLP), các module nghiệp vụ, script và test
+web/       Ứng dụng React cho người học và trang quản trị /admin
+mobile/    Ứng dụng di động React Native (Expo)
+docs/      Hồ sơ Khóa luận N141 (Báo cáo Word, Slide, Turnitin 5%, Video Demo Production, 33 bộ UML)
 ```
 
 ### Quy ước backend

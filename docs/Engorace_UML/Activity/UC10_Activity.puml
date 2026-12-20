@@ -1,0 +1,55 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC10  Quản lý sổ từ vựng
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+if (Muốn lưu từ đang tra?) then ([Lưu từ])
+  :Chọn Lưu từ trong video;
+  |Hệ thống|
+  :Thêm từ vào Sổ từ vựng;
+else ([Mở sổ ngay])
+endif
+|Người học|
+:Mở Sổ từ vựng;
+|Hệ thống|
+:Hiển thị danh sách từ đã lưu;
+|Người học|
+:Xem danh sách hoặc chọn thao tác
+trên một từ (Phát âm / Xóa từ);
+|Hệ thống|
+if (Có thao tác với từ?) then ([Nghe phát âm])
+  :Phát âm từ khi khả dụng;
+elseif (Xóa từ?) then ([Xóa từ])
+  :Xóa từ và cập nhật danh sách
+đã lưu;
+else ([Chỉ xem sổ])
+endif
+stop
+@enduml

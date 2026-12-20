@@ -1,0 +1,83 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC32 — Sơ đồ tuần tự Kiểm tra đầu vào & Học vượt chủ đề
+
+actor "Người học" as a
+boundary "PlacementModal /\nStageTestModal" as ui
+control "placement.service /\nstage-tests.service" as s
+database "MariaDB\n(questions, placement_attempts,\nuser_stage_progress)" as r
+
+alt Kiểm tra đầu vào
+  a -> ui: Chọn Làm bài kiểm tra đầu vào
+  ui -> s: POST /placement/start
+  activate s
+  s -> r: Bốc bộ đề đầu vào theo cấu hình\n(is_for_placement = 1)
+  activate r
+  r -->> s: Bộ đề đầu vào
+  deactivate r
+  s -->> ui: Phiên kiểm tra đầu vào
+  deactivate s
+  ui -->> a: Hiển thị lần lượt các câu hỏi đầu vào
+  a -> ui: Nộp bài kiểm tra đầu vào
+  ui -> s: POST /placement/{attemptId}/submit
+  activate s
+  s -> s: Tính điểm trọng số & áp luật\ncân bằng kỹ năng (Cross-Skill Floor)
+  s -> r: Lưu placement_attempts &\nmở khóa các chủ đề nền đạt chuẩn
+  activate r
+  r -->> s: Trạng thái mở khóa mới
+  deactivate r
+  s -->> ui: Kết quả xếp tầng & danh sách chủ đề đã mở
+  deactivate s
+  ui -->> a: Hiển thị năng lực & chuyển vào chủ đề phù hợp
+else Học vượt chủ đề
+  a -> ui: Nhấn Học vượt chủ đề trên bản đồ
+  ui -> s: POST /stage-tests/{stageId}/start
+  activate s
+  s -> r: Lấy bộ đề học vượt của chủ đề\n(is_for_final_test = 1)
+  activate r
+  r -->> s: Đề kiểm tra học vượt
+  deactivate r
+  s -->> ui: Phiên thi học vượt
+  deactivate s
+  ui -->> a: Hiển thị bộ câu hỏi kiểm tra nhanh
+  a -> ui: Nộp bài học vượt
+  ui -> s: POST /stage-tests/{stageId}/submit
+  activate s
+  s -> r: Lưu stage_test_attempts
+  activate r
+  r -->> s: Đã ghi nhận lượt thi
+  deactivate r
+  alt Đạt ngưỡng vượt chủ đề
+    s -> r: Đánh dấu hoàn thành chủ đề &\nmở khóa thẳng chủ đề kế tiếp
+    activate r
+    r -->> s: Đã mở khóa chủ đề mới
+    deactivate r
+    s -->> ui: Vượt chủ đề thành công
+    ui -->> a: Mở khóa chủ đề kế tiếp trên bản đồ
+  else Chưa đạt ngưỡng
+    s -->> ui: Chưa đạt ngưỡng yêu cầu
+    ui -->> a: Báo điểm số và gợi ý luyện tiếp
+  end
+  deactivate s
+end
+@enduml

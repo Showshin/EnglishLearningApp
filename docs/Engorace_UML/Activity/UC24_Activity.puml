@@ -1,0 +1,46 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC24 — Quản lý nội dung lộ trình
+end title
+
+|Quản trị viên|
+|Hệ thống|
+|Quản trị viên|
+start
+:Mở mục Nội dung học (/admin/content);
+|Hệ thống|
+:Hiển thị các chủ đề, bài học\nvà câu hỏi trong chủ đề;
+|Quản trị viên|
+:Chọn mục và gửi thao tác sửa,\nthêm, xóa hoặc sắp xếp câu hỏi;
+|Hệ thống|
+:Kiểm tra dữ liệu, nhãn topic/skill\nvà quy tắc các dạng câu hỏi;
+if (Thay đổi hợp lệ?) then ([Có])
+  :Lưu thay đổi vào MariaDB\nvà làm mới cây nội dung;
+else ([Không])
+  :Báo lỗi chi tiết và giữ nguyên\ndữ liệu đã lưu;
+endif
+stop
+@enduml

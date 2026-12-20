@@ -1,0 +1,39 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC03 — Sơ đồ tuần tự Kết thúc phiên đăng nhập
+
+actor "Người dùng đã đăng\nnhập" as a
+boundary "Menu tài khoản" as ui
+control "AuthContext" as ctx
+database "localStorage\n(kho trên trình duyệt)" as ls
+a -> ui: Chọn Đăng xuất
+ui -> ctx: logout()
+activate ctx
+ctx -> ls: Xóa token và hồ sơ lưu cục bộ
+activate ls
+ls -->> ctx: Hoàn tất thao tác lưu trữ
+deactivate ls
+ctx -->> ui: Trạng thái chưa đăng nhập
+deactivate ctx
+ui -->> a: Hiển thị giao diện dành cho khách
+@enduml

@@ -1,0 +1,60 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC02  Đăng nhập hệ thống
+end title
+
+|Người dùng|
+|Hệ thống|
+|Người dùng|
+start
+:Mở chức năng đăng nhập;
+|Hệ thống|
+:Hiển thị các phương thức
+khả dụng;
+|Người dùng|
+:Chọn phương thức đăng nhập
+(Email/mật khẩu hoặc Google/Facebook)
+và gửi thông tin;
+|Hệ thống|
+if (Phương thức đăng nhập?) then ([Email và mật khẩu])
+  :Kiểm tra thông tin xác thực;
+else ([Google hoặc Facebook])
+  :Xác minh định danh liên kết
+OAuth;
+endif
+if (Xác thực thành công?) then ([Có])
+  if (Có quyền vào khu vực yêu
+cầu?) then ([Có])
+    :Mở khu vực đã đăng nhập;
+  else ([Không])
+    :Báo thiếu quyền truy cập;
+  endif
+else ([Không])
+  :Báo không đăng nhập được và cho
+thử lại;
+endif
+stop
+@enduml

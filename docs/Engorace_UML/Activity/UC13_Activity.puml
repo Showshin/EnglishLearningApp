@@ -1,0 +1,53 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #151B20
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #172B3A
+  DiamondBackgroundColor #F7F8FA
+  DiamondBorderColor #172B3A
+  ArrowColor #263746
+  StartColor #172B3A
+  EndColor #172B3A
+}
+skinparam swimlane {
+  BorderColor #81929E
+  TitleBackgroundColor #FFFFFF
+  TitleFontColor #191F24
+  TitleFontStyle bold
+}
+skinparam ConditionEndStyle diamond
+
+title
+Sơ đồ hoạt động (Activity Diagram)
+UC13  Xem và xóa lịch sử dịch
+end title
+
+|Người học|
+|Hệ thống|
+|Người học|
+start
+:Mở Lịch sử dịch;
+|Hệ thống|
+:Tải các bản dịch gần đây;
+if (Có bản dịch?) then ([Có])
+  :Hiển thị danh sách bản dịch;
+  |Người học|
+  :Chọn bản dịch để mở
+hoặc chọn Xóa lịch sử;
+  |Hệ thống|
+  if (Thao tác được chọn?) then ([Mở bản dịch])
+    :Hiển thị lại nội dung nguồn
+và bản dịch;
+  else ([Xóa lịch sử])
+    :Xóa lịch sử và cập nhật
+danh sách trống;
+  endif
+else ([Không])
+  :Hiển thị trạng thái trống;
+endif
+stop
+@enduml

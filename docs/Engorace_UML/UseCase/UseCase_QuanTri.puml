@@ -1,0 +1,51 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontColor #102638
+left to right direction
+skinparam linetype polyline
+skinparam nodesep 14
+skinparam ranksep 24
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #587D91
+}
+skinparam usecase {
+  BackgroundColor #EAF6FC
+  BorderColor #34586D
+  FontColor #102638
+}
+skinparam actor {
+  BorderColor #243746
+  FontColor #102638
+}
+
+title Use case Engorace  Quản trị
+
+actor "Quản trị viên" as q
+actor "YouTube" as yt <<service>>
+
+rectangle "Engorace" {
+  usecase "UC24\nQuản lý nội dung lộ trình" as UC24
+  usecase "UC25\nDuyệt và xuất bản video chung" as UC25
+  usecase "UC26\nQuản lý danh mục vật phẩm" as UC26
+  usecase "UC27\nQuản lý từ vựng Đấu trường" as UC27
+  usecase "UC28\nTra cứu và cập nhật tài khoản" as UC28
+  usecase "UC29\nXem thống kê vận hành" as UC29
+  usecase "UC31\nQuản lý kho vật phẩm\nngười học" as UC31
+  usecase "UC33\nQuản trị đầu vào & Mô hình\nAI (BKT / HLR)" as UC33
+}
+
+q -- UC24
+q -- UC25
+q -- UC26
+q -- UC27
+q -- UC28
+q -- UC29
+q -- UC31
+q -- UC33
+UC25 -- yt
+@enduml

@@ -1,0 +1,121 @@
+@startuml
+' Sơ đồ Use Case tổng quát Engorace — 3 tác nhân duy nhất, 33 Use Cases
+' Các chức năng yêu cầu xác thực đều <<include>> UC02 (Đăng nhập hệ thống)
+' Ngoại trừ UC01 (Đăng ký), UC20 (Luyện thử video công khai), UC19 (Đổi giao diện & ngôn ngữ)
+
+actor "Khách" as Khach
+actor "Người học" as NguoiHoc
+actor "Quản trị viên" as QuanTri
+
+rectangle "Hệ thống học tiếng Anh trực tuyến Engorace" {
+  usecase "UC01\nĐăng ký tài khoản qua email" as UC01
+  usecase "UC20\nLuyện thử video công khai" as UC20
+  usecase "UC19\nĐổi giao diện và ngôn ngữ" as UC19
+
+  usecase "UC02\nĐăng nhập hệ thống" as UC02
+  usecase "UC03\nKết thúc phiên đăng nhập" as UC03
+  usecase "UC04\nCập nhật hồ sơ và bảo mật" as UC04
+
+  usecase "UC05\nXem lộ trình học và tiến độ" as UC05
+  usecase "UC06\nLàm bài thích nghi & nhận kết quả" as UC06
+  usecase "UC32\nKiểm tra đầu vào & Học vượt" as UC32
+  usecase "UC21\nÔn tập các mục đến hạn" as UC21
+
+  usecase "UC08\nLuyện nghe và nói theo video" as UC08
+  usecase "UC12\nTra cứu nghĩa của một từ" as UC12
+  usecase "UC09\nQuản lý video YouTube riêng" as UC09
+  usecase "UC10\nQuản lý sổ từ vựng" as UC10
+  usecase "UC11\nDịch văn bản hoặc tệp" as UC11
+  usecase "UC13\nXem và xóa lịch sử dịch" as UC13
+
+  usecase "UC07\nXem kế hoạch học cá nhân" as UC07
+  usecase "UC14\nHỏi đáp và luyện với Bác Turbo" as UC14
+  usecase "UC15\nXem lại hội thoại và góp ý" as UC15
+  usecase "UC23\nĐặt và quản lý nhắc học" as UC23
+
+  usecase "UC16\nĐối đầu từ vựng" as UC16
+  usecase "UC17\nXem bảng XP và giải đấu tuần" as UC17
+  usecase "UC18\nXem hồ sơ và thành tích" as UC18
+  usecase "UC22\nMua và trang bị vật phẩm" as UC22
+  usecase "UC30\nNhận thưởng nhiệm vụ" as UC30
+
+  usecase "UC24\nQuản lý nội dung lộ trình" as UC24
+  usecase "UC25\nDuyệt và xuất bản video chung" as UC25
+  usecase "UC26\nQuản lý danh mục vật phẩm" as UC26
+  usecase "UC27\nQuản lý từ vựng Đấu trường" as UC27
+  usecase "UC28\nTra cứu và cập nhật tài khoản" as UC28
+  usecase "UC29\nXem thống kê vận hành" as UC29
+  usecase "UC31\nQuản lý kho vật phẩm học viên" as UC31
+  usecase "UC33\nQuản trị đầu vào & AI BKT/HLR" as UC33
+}
+
+Khach -- UC01
+Khach -- UC20
+Khach -- UC19
+
+NguoiHoc -- UC19
+NguoiHoc -- UC03
+NguoiHoc -- UC04
+NguoiHoc -- UC05
+NguoiHoc -- UC06
+NguoiHoc -- UC32
+NguoiHoc -- UC21
+NguoiHoc -- UC08
+NguoiHoc -- UC09
+NguoiHoc -- UC10
+NguoiHoc -- UC11
+NguoiHoc -- UC13
+NguoiHoc -- UC07
+NguoiHoc -- UC14
+NguoiHoc -- UC15
+NguoiHoc -- UC23
+NguoiHoc -- UC16
+NguoiHoc -- UC17
+NguoiHoc -- UC18
+NguoiHoc -- UC22
+NguoiHoc -- UC30
+
+QuanTri -- UC03
+QuanTri -- UC24
+QuanTri -- UC25
+QuanTri -- UC26
+QuanTri -- UC27
+QuanTri -- UC28
+QuanTri -- UC29
+QuanTri -- UC31
+QuanTri -- UC33
+
+' Quan hệ <<include>> bắt buộc Đăng nhập (UC02)
+UC03 ..> UC02 : <<include>>
+UC04 ..> UC02 : <<include>>
+UC05 ..> UC02 : <<include>>
+UC06 ..> UC02 : <<include>>
+UC21 ..> UC02 : <<include>>
+UC08 ..> UC02 : <<include>>
+UC09 ..> UC02 : <<include>>
+UC10 ..> UC02 : <<include>>
+UC11 ..> UC02 : <<include>>
+UC13 ..> UC02 : <<include>>
+UC07 ..> UC02 : <<include>>
+UC14 ..> UC02 : <<include>>
+UC15 ..> UC02 : <<include>>
+UC23 ..> UC02 : <<include>>
+UC16 ..> UC02 : <<include>>
+UC17 ..> UC02 : <<include>>
+UC18 ..> UC02 : <<include>>
+UC22 ..> UC02 : <<include>>
+UC30 ..> UC02 : <<include>>
+UC24 ..> UC02 : <<include>>
+UC25 ..> UC02 : <<include>>
+UC26 ..> UC02 : <<include>>
+UC27 ..> UC02 : <<include>>
+UC28 ..> UC02 : <<include>>
+UC29 ..> UC02 : <<include>>
+UC31 ..> UC02 : <<include>>
+UC32 ..> UC02 : <<include>>
+UC33 ..> UC02 : <<include>>
+
+' Quan hệ <<extend>> nội bộ
+UC12 ..> UC08 : <<extend>>
+
+@enduml

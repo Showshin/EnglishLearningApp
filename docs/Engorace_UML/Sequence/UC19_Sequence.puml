@@ -1,0 +1,44 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam dpi 200
+skinparam maxMessageSize 205
+skinparam sequenceActorBorderThickness 1.35
+skinparam sequenceParticipantBorderThickness 1.35
+skinparam defaultFontColor #151B20
+hide stereotype
+skinparam sequence {
+  ArrowColor #263038
+  LifeLineBorderColor #7D8992
+  LifeLineBackgroundColor #EEF0F2
+  ParticipantBackgroundColor #ECEFF3
+  ParticipantBorderColor #172B3A
+  ParticipantFontColor #151B20
+  GroupBorderColor #3E4951
+  GroupBackgroundColor #F7F8FA
+  GroupHeaderFontColor #151B20
+}
+
+title UC19 — Sơ đồ tuần tự Tùy chỉnh giao diện và ngôn ngữ
+
+actor "Người dùng" as a
+boundary "SettingsControls" as ui
+database "localStorage\n(kho trên trình duyệt)" as ls
+a -> ui: Chọn tùy chọn hiển thị
+alt Đổi giao diện
+  ui -> ui: Áp dụng bảng màu cho trang
+  ui -> ls: Lưu khóa engorace_theme
+  alt Lưu được
+    ls -->> ui: Tùy chọn đã lưu
+    ui -->> a: Hiển thị chế độ mới
+  else Lưu trữ bị chặn
+    ls -->> ui: Lỗi lưu trữ
+    ui -->> a: Giữ chế độ mới trong phiên
+  end
+else Đổi ngôn ngữ
+  ui -> ui: Áp dụng ngôn ngữ đã chọn
+  ui -> ls: Lưu khóa engorace_lang nếu được\nphép
+  ui -->> a: Hiển thị giao diện đã đổi ngôn ngữ
+end
+@enduml
