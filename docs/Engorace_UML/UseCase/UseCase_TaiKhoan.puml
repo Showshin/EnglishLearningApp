@@ -36,7 +36,6 @@ rectangle "Engorace" {
   usecase "UC02\nĐăng nhập hệ thống" as UC02
   usecase "UC03\nKết thúc phiên đăng nhập" as UC03
   usecase "UC04\nCập nhật hồ sơ và bảo mật tài\nkhoản" as UC04
-  usecase "UC19\nTùy chỉnh giao diện và ngôn\nngữ" as UC19
   usecase "UC20\nLuyện thử video công khai" as UC20
 }
 
@@ -46,8 +45,6 @@ q -- UC02
 n -- UC03
 q -- UC03
 n -- UC04
-k -- UC19
-n -- UC19
 k -- UC20
 UC01 -- mail
 UC02 -- identity

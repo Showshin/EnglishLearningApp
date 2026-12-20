@@ -18,7 +18,7 @@ skinparam actor {
   FontColor #102638
 }
 
-' Sơ đồ Use Case tổng quát Engorace — 33 Use Cases, 4 Tác nhân (Khách, Người học, Quản trị viên, Hệ thống AI)
+' Sơ đồ Use Case tổng quát Engorace — 32 Use Cases, 4 Tác nhân (Khách, Người học, Quản trị viên, Hệ thống AI)
 ' Đầy đủ quan hệ <<include>> (Base ..> UC02) và <<extend>> (Extension ..> Base) chuẩn UML 2.5
 
 actor "Khách" as Khach
@@ -29,7 +29,6 @@ actor "Hệ thống AI" as HeThongAI <<system>>
 rectangle "Hệ thống học tiếng Anh trực tuyến Engorace" {
   usecase "UC01\nĐăng ký tài khoản qua email" as UC01
   usecase "UC20\nLuyện thử video công khai" as UC20
-  usecase "UC19\nĐổi giao diện và ngôn ngữ" as UC19
 
   usecase "UC02\nĐăng nhập hệ thống" as UC02
   usecase "UC03\nKết thúc phiên đăng nhập" as UC03
@@ -71,10 +70,8 @@ rectangle "Hệ thống học tiếng Anh trực tuyến Engorace" {
 ' Tác nhân Khách
 Khach -- UC01
 Khach -- UC20
-Khach -- UC19
 
 ' Tác nhân Người học
-NguoiHoc -- UC19
 NguoiHoc -- UC03
 NguoiHoc -- UC04
 NguoiHoc -- UC05
